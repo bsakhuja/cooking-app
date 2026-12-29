@@ -3,7 +3,11 @@ export type RecipeId = string;
 export interface Ingredient {
   name: string;
   quantity?: string; // free text, e.g. "1 1/2 cups"
+  section?: boolean; // a heading such as "Dressing", not an ingredient
 }
+
+/** Prefix marking a step that is a section heading. */
+export const SECTION = '## ';
 
 export interface Recipe {
   id: RecipeId;
@@ -17,6 +21,8 @@ export interface Recipe {
   servings?: number;
   totalMinutes?: number;
   notes?: string;
+  rating?: number; // 1-5, carried over from Crouton
+  photoCount?: number; // photos are stored apart from the recipe, see data/photos.ts
   /** Manual "cooked before the app existed" override. */
   markedCooked?: boolean;
 }

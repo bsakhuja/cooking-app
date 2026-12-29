@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cookSteps } from './cook';
 import { parseCrouton } from './crouton';
 import { groupByStatus, recipeStatus } from './status';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './sample';
@@ -20,7 +21,7 @@ describe('crouton import', () => {
   const sample = [{
     uuid: 'a', name: 'Pasta', serves: 4, duration: 10, cookingDuration: 20,
     webLink: 'https://cooking.nytimes.com/recipes/1', sourceName: 'NYT Cooking',
-    ingredients: [{ order: 1, ingredient: { name: 'Spaghetti' }, quantity: { amount: 200, quantityType: 'GRAM' } }],
+    ingredients: [{ order: 1, ingredient: { name: 'Spaghetti' }, quantity: { amount: 200, quantityType: 'GRAMS' } }],
     steps: [{ order: 1, step: 'Boil.' }, { order: 0, step: 'Salt water.' }],
     tags: ['dinner'],
   }];
@@ -28,12 +29,37 @@ describe('crouton import', () => {
     const { recipes } = parseCrouton(sample);
     expect(recipes[0]).toMatchObject({ title: 'Pasta', sourceType: 'nyt', totalMinutes: 30, servings: 4 });
     expect(recipes[0].steps).toEqual(['Salt water.', 'Boil.']);
-    expect(recipes[0].ingredients[0]).toEqual({ name: 'Spaghetti', quantity: '200 gram' });
+    expect(recipes[0].ingredients[0]).toEqual({ name: 'Spaghetti', quantity: '200 g' });
   });
-  it('dedupes by title and URL, skips nameless', () => {
+  it('skips exact duplicates and nameless entries, keeps same-named recipes that differ', () => {
     const first = parseCrouton(sample).recipes;
-    const res = parseCrouton([...sample, { name: 'pasta' }, {}], first);
-    expect(res.duplicates).toBe(2);
-    expect(res.skipped).toBe(1);
+    const variant = { ...sample[0], uuid: 'b', ingredients: [{ ingredient: { name: 'Penne' } }] };
+    const res = parseCrouton([...sample, { ...sample[0], uuid: 'c' }, variant, {}], first);
+    expect([res.recipes.length, res.duplicates, res.skipped]).toEqual([1, 2, 1]);
+  });
+  it('marks rated recipes cooked, and a second import only fills gaps', () => {
+    const rated = [{ ...sample[0], rating: 4 }];
+    expect(parseCrouton(rated).recipes[0]).toMatchObject({ rating: 4, markedCooked: true });
+    const unrated = parseCrouton(sample).recipes;
+    const again = parseCrouton(rated, unrated);
+    expect(again.recipes).toEqual([]);
+    expect(again.updates).toMatchObject([{ id: 'a', rating: 4, markedCooked: true }]);
+    const unmarked = [{ ...again.updates[0], markedCooked: false }];
+    expect(parseCrouton(rated, unmarked).updates).toEqual([]);
+  });
+  it('handles ranges, units, sections, ratings and drops photos', () => {
+    const [r] = parseCrouton({
+      name: 'Salad', rating: 0, images: ['AAAA'],
+      ingredients: [
+        { order: 0, ingredient: { name: 'Dressing' }, quantity: { quantityType: 'SECTION' } },
+        { order: 1, ingredient: { name: 'oil' }, quantity: { amount: 1, secondaryAmount: 0.5, quantityType: 'CUP' } },
+        { order: 2, ingredient: { name: 'eggs' }, quantity: { amount: 2, quantityType: 'ITEM' } },
+      ],
+      steps: [{ order: 0, step: 'Make it', isSection: true }, { order: 1, step: 'Whisk.' }],
+    }).recipes;
+    expect(r.ingredients).toEqual([{ name: 'Dressing', section: true }, { name: 'oil', quantity: '½-1 cup' }, { name: 'eggs', quantity: '2' }]);
+    expect(cookSteps(r.steps)).toEqual([{ text: 'Whisk.', section: 'Make it' }]);
+    expect(r.rating).toBeUndefined();
+    expect(JSON.stringify(r)).not.toContain('AAAA');
   });
 });

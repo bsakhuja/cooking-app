@@ -8,3 +8,13 @@ small{color:#777}.msg{background:#eef;padding:8px;border-radius:6px}
 aside{position:fixed;inset:0;background:#0006;display:flex;align-items:flex-end;justify-content:center}
 aside>div{background:#fff;width:100%;max-width:720px;max-height:85vh;overflow:auto;padding:16px;border-radius:12px 12px 0 0}
 aside ul{list-style:disc;padding-left:20px}
+.cook{position:fixed;inset:0;background:#fff;overflow:auto;padding:16px 16px 90px;z-index:2}
+.cook .bar{display:flex;gap:8px;align-items:center}.cook .bar b{flex:1}
+.cook .step{font-size:1.5rem;line-height:1.5}.cook .count{color:#777}
+.cook .timers{list-style:none;padding:0}.cook .timers .done{color:#b00;font-weight:700}
+.cook .nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:12px;background:#fff;border-top:1px solid #ddd}
+.cook .nav button{flex:1;padding:16px}
+button:disabled{opacity:.4;cursor:default}
+.signin{display:flex;flex-direction:column;gap:8px;max-width:360px;margin:40px auto}
+.section{list-style:none;font-weight:700;margin-top:8px}
+.photo{display:block;width:100%;max-height:50vh;object-fit:cover;border-radius:8px;margin:8px 0}

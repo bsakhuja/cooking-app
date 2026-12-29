@@ -1,14 +1,18 @@
-import type { Ingredient, Recipe } from './types';
+import { formatAmount } from './cook';
+import { SECTION, type Ingredient, type Recipe } from './types';
 
 /**
- * Crouton importer. UNVERIFIED: written from the publicly known shape of Crouton's
- * .crumb / "Export Recipes" JSON (name, ingredients[{ingredient:{name}, quantity:{amount,quantityType}}],
- * steps[{step,isSection}], webLink, sourceName, serves, duration, tags, folderIDs).
- * No real export file has been seen yet, so every field is read defensively and
- * unknown shapes are skipped with a warning rather than throwing.
- * Accepts: a JSON array of recipes, a single recipe object, or { recipes: [...] }.
+ * Crouton importer, checked against a real export of .crumb files (one JSON object per recipe).
+ * Also accepts an array or { recipes: [...] }. Fields are read defensively.
+ * Photos are not handled here (they are ~99% of the export size); see data/photos.ts.
+ * Re-importing matches on Crouton's uuid and only fills in what an existing recipe is missing.
  */
+/** A rating in Crouton means the dish has been made. Set false to import ratings without the cooked mark. */
+const RATED_COUNTS_AS_COOKED = true;
+
 export interface ImportResult {
+  /** Existing recipes that gained a rating from this file. */
+  updates: Recipe[];
   recipes: Recipe[];
   skipped: number;
   duplicates: number;
@@ -22,18 +26,29 @@ const num = (v: unknown): number | undefined => {
   return typeof n === 'number' && isFinite(n) ? n : undefined;
 };
 
+const UNITS: Record<string, string> = {
+  ITEM: '', CUP: 'cup', TEASPOON: 'tsp', TABLESPOON: 'tbsp', GRAMS: 'g', KGS: 'kg', OUNCE: 'oz', POUND: 'lb',
+  MILLS: 'ml', LITRES: 'l', CAN: 'can', BUNCH: 'bunch', PINCH: 'pinch', PACKET: 'packet',
+};
+const PLURAL = new Set(['cup', 'can', 'bunch', 'packet']);
+
 function qty(q: any): string | undefined {
   if (!q) return undefined;
   if (typeof q === 'string') return str(q);
-  const amount = num(q.amount);
-  const unit = str(q.quantityType);
-  const parts = [amount !== undefined ? String(amount) : undefined, unit && unit !== 'ITEM' ? unit.toLowerCase() : undefined];
-  return parts.filter(Boolean).join(' ') || undefined;
+  const amounts = [num(q.amount), num(q.secondaryAmount)]
+    .filter((n): n is number => n !== undefined && n > 0)
+    .sort((a, b) => a - b); // a second amount means a range
+  const type = str(q.quantityType);
+  let unit = type ? (UNITS[type] ?? type.toLowerCase()) : '';
+  if (PLURAL.has(unit) && (amounts.at(-1) ?? 0) > 1) unit += unit === 'bunch' ? 'es' : 's';
+  return [amounts.map(formatAmount).join('-'), unit].filter(Boolean).join(' ') || undefined;
 }
 
 function ingredient(raw: any): Ingredient | null {
   const name = str(raw?.ingredient?.name) ?? str(raw?.name) ?? (typeof raw === 'string' ? str(raw) : undefined);
-  return name ? { name, quantity: qty(raw?.quantity) } : null;
+  if (!name) return null;
+  if (raw?.quantity?.quantityType === 'SECTION') return { name, section: true };
+  return { name, quantity: qty(raw?.quantity) };
 }
 
 export function sourceTypeOf(url?: string, name?: string): Recipe['sourceType'] {
@@ -52,8 +67,13 @@ export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResu
       : json && typeof json === 'object'
         ? [json]
         : [];
-  const result: ImportResult = { recipes: [], skipped: 0, duplicates: 0, warnings: [] };
-  const seen = new Set(existing.flatMap((r) => [norm(r.title), r.sourceUrl ?? ''].filter(Boolean)));
+  const result: ImportResult = { recipes: [], updates: [], skipped: 0, duplicates: 0, warnings: [] };
+  // A duplicate has the same title, source and ingredient list: same-named recipes that differ are both kept.
+  const signature = (title: string, url: string | undefined, ingredients: Ingredient[]) =>
+    [norm(title), url ?? '', ingredients.map((i) => norm(i.name)).join(',')].join('|');
+  const seen = new Set(existing.flatMap((r) => [r.id, signature(r.title, r.sourceUrl, r.ingredients)]));
+
+  const byId = new Map(existing.map((r) => [r.id, r]));
 
   for (const raw of list) {
     const title = str(raw?.name) ?? str(raw?.title);
@@ -63,18 +83,13 @@ export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResu
       continue;
     }
     const sourceUrl = str(raw.webLink) ?? str(raw.sourceUrl) ?? str(raw.url);
-    // Dedupe by title and by source URL (spec section 7).
-    if (seen.has(norm(title)) || (sourceUrl && seen.has(sourceUrl))) {
-      result.duplicates++;
-      continue;
-    }
-    seen.add(norm(title));
-    if (sourceUrl) seen.add(sourceUrl);
-
     const steps = (Array.isArray(raw.steps) ? raw.steps : [])
       .slice()
       .sort((a: any, b: any) => (num(a?.order) ?? 0) - (num(b?.order) ?? 0))
-      .map((s: any) => str(s?.step) ?? str(s))
+      .map((s: any) => {
+        const text = str(s?.step) ?? str(s);
+        return text && s?.isSection ? SECTION + text : text;
+      })
       .filter((s: string | undefined): s is string => !!s);
     const ingredients = (Array.isArray(raw.ingredients) ? raw.ingredients : [])
       .slice()
@@ -87,13 +102,23 @@ export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResu
     ]
       .map((t: any) => str(typeof t === 'string' ? t : t?.name))
       .filter((t: string | undefined): t is string => !!t);
-    if (Array.isArray(raw.folderIDs) && raw.folderIDs.length)
-      result.warnings.push(`"${title}": folderIDs present but folder names not resolved (format unverified).`);
-
     const sourceName = str(raw.sourceName);
     const minutes = (num(raw.duration) ?? 0) + (num(raw.cookingDuration) ?? 0);
+    const id = str(raw.uuid) ?? crypto.randomUUID();
+    const sig = signature(title, sourceUrl, ingredients);
+    const rating = num(raw.rating) || undefined; // Crouton uses 0 for unrated
+    const cooked = RATED_COUNTS_AS_COOKED && rating ? true : undefined;
+    const before = byId.get(id);
+    // Only when it had no rating, so a mark the user removed is not put back.
+    if (before && rating && before.rating === undefined)
+      result.updates.push({ ...before, rating, markedCooked: before.markedCooked || cooked });
+    if (seen.has(id) || seen.has(sig)) {
+      result.duplicates++;
+      continue;
+    }
+    seen.add(id).add(sig);
     result.recipes.push({
-      id: str(raw.uuid) ?? crypto.randomUUID(),
+      id,
       title,
       sourceUrl,
       sourceName,
@@ -104,6 +129,8 @@ export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResu
       servings: num(raw.serves),
       totalMinutes: minutes || undefined,
       notes: str(raw.notes),
+      rating,
+      markedCooked: cooked,
     });
   }
   return result;
