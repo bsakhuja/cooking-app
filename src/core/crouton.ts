@@ -4,9 +4,15 @@ import { SECTION, type Ingredient, type Recipe } from './types';
 /**
  * Crouton importer, checked against a real export of .crumb files (one JSON object per recipe).
  * Also accepts an array or { recipes: [...] }. Fields are read defensively.
- * Embedded base64 photos (`images`, `sourceImage`) are dropped for now: they are ~99% of the export size.
+ * Photos are not handled here (they are ~99% of the export size); see data/photos.ts.
+ * Re-importing matches on Crouton's uuid and only fills in what an existing recipe is missing.
  */
+/** A rating in Crouton means the dish has been made. Set false to import ratings without the cooked mark. */
+const RATED_COUNTS_AS_COOKED = true;
+
 export interface ImportResult {
+  /** Existing recipes that gained a rating from this file. */
+  updates: Recipe[];
   recipes: Recipe[];
   skipped: number;
   duplicates: number;
@@ -61,11 +67,13 @@ export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResu
       : json && typeof json === 'object'
         ? [json]
         : [];
-  const result: ImportResult = { recipes: [], skipped: 0, duplicates: 0, warnings: [] };
+  const result: ImportResult = { recipes: [], updates: [], skipped: 0, duplicates: 0, warnings: [] };
   // A duplicate has the same title, source and ingredient list: same-named recipes that differ are both kept.
   const signature = (title: string, url: string | undefined, ingredients: Ingredient[]) =>
     [norm(title), url ?? '', ingredients.map((i) => norm(i.name)).join(',')].join('|');
   const seen = new Set(existing.flatMap((r) => [r.id, signature(r.title, r.sourceUrl, r.ingredients)]));
+
+  const byId = new Map(existing.map((r) => [r.id, r]));
 
   for (const raw of list) {
     const title = str(raw?.name) ?? str(raw?.title);
@@ -98,12 +106,17 @@ export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResu
     const minutes = (num(raw.duration) ?? 0) + (num(raw.cookingDuration) ?? 0);
     const id = str(raw.uuid) ?? crypto.randomUUID();
     const sig = signature(title, sourceUrl, ingredients);
+    const rating = num(raw.rating) || undefined; // Crouton uses 0 for unrated
+    const cooked = RATED_COUNTS_AS_COOKED && rating ? true : undefined;
+    const before = byId.get(id);
+    // Only when it had no rating, so a mark the user removed is not put back.
+    if (before && rating && before.rating === undefined)
+      result.updates.push({ ...before, rating, markedCooked: before.markedCooked || cooked });
     if (seen.has(id) || seen.has(sig)) {
       result.duplicates++;
       continue;
     }
     seen.add(id).add(sig);
-    const rating = num(raw.rating);
     result.recipes.push({
       id,
       title,
@@ -116,7 +129,8 @@ export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResu
       servings: num(raw.serves),
       totalMinutes: minutes || undefined,
       notes: str(raw.notes),
-      rating: rating || undefined, // Crouton uses 0 for unrated
+      rating,
+      markedCooked: cooked,
     });
   }
   return result;

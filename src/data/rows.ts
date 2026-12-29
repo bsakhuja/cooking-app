@@ -16,6 +16,7 @@ export const fromRecipe = (r: Recipe, household_id: string) => ({
   notes: r.notes ?? null,
   rating: r.rating ?? null,
   marked_cooked: r.markedCooked ?? false,
+  photo_count: r.photoCount ?? 0,
 });
 
 export const toRecipe = (x: any): Recipe => ({
@@ -32,6 +33,7 @@ export const toRecipe = (x: any): Recipe => ({
   notes: x.notes ?? undefined,
   rating: x.rating ?? undefined,
   markedCooked: x.marked_cooked,
+  photoCount: x.photo_count || undefined,
 });
 
 export const fromLog = (e: CookLogEntry, household_id: string) => ({

@@ -22,6 +22,7 @@ export interface Recipe {
   totalMinutes?: number;
   notes?: string;
   rating?: number; // 1-5, carried over from Crouton
+  photoCount?: number; // photos are stored apart from the recipe, see data/photos.ts
   /** Manual "cooked before the app existed" override. */
   markedCooked?: boolean;
 }

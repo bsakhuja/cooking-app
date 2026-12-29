@@ -1,13 +1,13 @@
 # Cooking app (working name)
 
 Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person ratings, cook mode
-(steps, timers, scaling, screen stays on), Crouton importer (select all `.crumb` files; photos are not imported yet).
+(steps, timers, scaling, screen stays on), Crouton importer (select all `.crumb` files; photos are shrunk to 1200px; re-running an import only fills gaps).
 
     npm install && npm run dev     # run locally on sample data (localStorage)
     npm test                       # tests, including database access rules
 
 ## Supabase
-1. Create a project, then run `supabase/migrations/0001_init.sql` in its SQL editor.
+1. Create a project, then run the files in `supabase/migrations/` in order in its SQL editor.
 2. Authentication > URL Configuration: set the Site URL to where the app is hosted.
 3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), locally or in Vercel.
 

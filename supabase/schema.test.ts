@@ -23,9 +23,17 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('email', current_setting('test.email', true)) $$;
     grant usage on schema auth, public to anon, authenticated;
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean);
+    create table storage.objects (bucket_id text, name text);
+    alter table storage.objects enable row level security;
+    create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
+    grant usage on schema storage to authenticated;
+    grant select, insert, update, delete on storage.objects to authenticated;
     insert into auth.users values ('${A}'), ('${B}'), ('${C}');
   `);
-  await db.exec(readFileSync(new URL('./migrations/0001_init.sql', import.meta.url), 'utf8'));
+  for (const file of ['0001_init.sql', '0002_photos.sql'])
+    await db.exec(readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
   await as(A, 'a@example.com');
   home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
   await db.exec(`
@@ -49,6 +57,15 @@ describe('row level security', () => {
     await db.query(`select accept_invite()`);
     expect(await count('recipes')).toBe(1);
     expect(await count('household_members')).toBe(2);
+  });
+  it('keeps photos inside the household', async () => {
+    const insert = `insert into storage.objects values ('photos', '${home}/r1/0.jpg')`;
+    await as(C, 'c@example.com');
+    await expect(db.exec(insert)).rejects.toThrow(/row-level security/);
+    await as(A, 'a@example.com');
+    await db.exec(insert);
+    await as(C, 'c@example.com');
+    expect(await count('storage.objects')).toBe(0);
   });
   it('gives signed-out users nothing', async () => {
     await db.exec(`reset role; set role anon;`);

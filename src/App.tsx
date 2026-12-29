@@ -4,6 +4,8 @@ import type { CookStatus, Recipe } from './core/types';
 import { useStore } from './store';
 import { CookMode, IngredientList } from './CookMode';
 import { cookSteps } from './core/cook';
+import { shrink } from './data/photos';
+import { Photos } from './Photos';
 import type { Remote } from './data/supabase';
 
 export default function App({ api, people }: { api?: Remote; people?: string[] }) {
@@ -12,6 +14,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('');
   const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
 
   const tags = useMemo(() => [...new Set(st.recipes.flatMap((r) => r.tags))].sort(), [st.recipes]);
@@ -27,7 +30,17 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
 
   // A Crouton export is one .crumb file per recipe, so accept many at once and read them one by one.
   async function onFiles(files: File[]) {
-    if (!files.length) return;
+    if (!files.length || busy) return;
+    setBusy(true);
+    try {
+      await runImport(files);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Two passes, so recipes are saved before the slow photo step and memory stays flat.
+  async function runImport(files: File[]) {
     const parsed: unknown[] = [];
     let unreadable = 0;
     for (const [n, f] of files.entries()) {
@@ -44,10 +57,41 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
     }
     try {
       const res = await st.importCrouton(parsed);
-      setMsg(`Imported ${res.recipes.length}, ${res.duplicates} duplicates, ${res.skipped + unreadable} skipped. Photos are not imported yet.`);
+      const summary = `Imported ${res.recipes.length}, ${res.duplicates} duplicates, ${res.skipped + unreadable} skipped.`;
+      const { added, failed } = await importPhotos(files, [...st.recipes, ...res.recipes], summary);
+      setMsg(`${summary} Added photos to ${added} recipes.${failed ? ` ${failed} photos failed; import the same files again to retry.` : ''}`);
     } catch (e) {
       setMsg(`Import failed: ${(e as Error).message}`);
     }
+  }
+
+  // Photos go to recipes that have none yet, matched on Crouton's uuid, so a re-run resumes where it stopped.
+  async function importPhotos(files: File[], recipes: Recipe[], summary: string) {
+    const need = new Set(recipes.filter((r) => !r.photoCount).map((r) => r.id));
+    let pending = new Map<string, number>();
+    let added = 0;
+    let failed = 0;
+    for (const [n, f] of files.entries()) {
+      if (n % 10 === 0) setMsg(`${summary} Adding photos, ${n} of ${files.length} files…`);
+      try {
+        const json = JSON.parse(await f.text());
+        for (const item of Array.isArray(json) ? json : (json.recipes ?? [json])) {
+          if (!need.has(item.uuid) || !item.images?.length) continue;
+          for (const [i, image] of (item.images as string[]).entries()) await st.photos.put(item.uuid, i, await shrink(image));
+          need.delete(item.uuid);
+          pending.set(item.uuid, item.images.length);
+          added++;
+        }
+      } catch {
+        failed++;
+      }
+      if (pending.size >= 50) {
+        await st.addPhotoCounts(pending);
+        pending = new Map();
+      }
+    }
+    await st.addPhotoCounts(pending);
+    return { added, failed };
   }
 
   return (
@@ -59,7 +103,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           <option value="">All tags</option>
           {tags.map((t) => <option key={t}>{t}</option>)}
         </select>
-        {!st.loading && <label className="btn">Import from Crouton<input type="file" multiple accept=".json,.crumb,application/json" hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>}
+        {!st.loading && !busy && <label className="btn">Import from Crouton<input type="file" multiple accept=".json,.crumb,application/json" hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>}
         {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
       </header>
       {msg && <p className="msg">{msg}</p>}
@@ -84,10 +128,13 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         <aside onClick={() => setOpen(null)}>
           <div onClick={(e) => e.stopPropagation()}>
             <h3>{open.title}</h3>
+            {open.photoCount ? <Photos key={open.id} store={st.photos} recipeId={open.id} count={open.photoCount} /> : null}
             <p>Status: {STATUS_LABEL[recipeStatus(open, st.log, st.plan)]}</p>
             <button onClick={() => { setCooking(open); setOpen(null); }}>Start cooking</button>{' '}
             <button onClick={() => st.togglePlan(open.id)}>{st.plan.some((p) => p.recipeId === open.id) ? 'Remove from plan' : 'Add to plan'}</button>{' '}
-            <button onClick={() => st.markCooked(open.id)}>Mark cooked (before app)</button>
+            {open.markedCooked
+              ? <button onClick={() => { st.markCooked(open.id, false); setOpen({ ...open, markedCooked: false }); }}>Remove cooked mark</button>
+              : <button onClick={() => { st.markCooked(open.id, true); setOpen({ ...open, markedCooked: true }); }}>Mark cooked (before app)</button>}
             <LogForm people={st.people} onSave={(ratings) => { st.logCook(open.id, ratings); setOpen(null); }} />
             <h4>Ingredients</h4>
             <IngredientList items={open.ingredients} />

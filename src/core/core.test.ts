@@ -37,6 +37,16 @@ describe('crouton import', () => {
     const res = parseCrouton([...sample, { ...sample[0], uuid: 'c' }, variant, {}], first);
     expect([res.recipes.length, res.duplicates, res.skipped]).toEqual([1, 2, 1]);
   });
+  it('marks rated recipes cooked, and a second import only fills gaps', () => {
+    const rated = [{ ...sample[0], rating: 4 }];
+    expect(parseCrouton(rated).recipes[0]).toMatchObject({ rating: 4, markedCooked: true });
+    const unrated = parseCrouton(sample).recipes;
+    const again = parseCrouton(rated, unrated);
+    expect(again.recipes).toEqual([]);
+    expect(again.updates).toMatchObject([{ id: 'a', rating: 4, markedCooked: true }]);
+    const unmarked = [{ ...again.updates[0], markedCooked: false }];
+    expect(parseCrouton(rated, unmarked).updates).toEqual([]);
+  });
   it('handles ranges, units, sections, ratings and drops photos', () => {
     const [r] = parseCrouton({
       name: 'Salad', rating: 0, images: ['AAAA'],

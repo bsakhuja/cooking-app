@@ -50,8 +50,19 @@ export function remote(db: SupabaseClient, household: string) {
     async addLog(e: CookLogEntry) {
       check(await db.from('cook_log').insert(fromLog(e, household)));
     },
-    async markCooked(id: string) {
-      check(await db.from('recipes').update({ marked_cooked: true }).eq('household_id', household).eq('id', id));
+    photos: {
+      async put(recipeId: string, n: number, photo: Blob) {
+        check(await db.storage.from('photos').upload(`${household}/${recipeId}/${n}.jpg`, photo, { upsert: true, contentType: 'image/jpeg' }));
+      },
+      async get(recipeId: string, n: number) {
+        return check(await db.storage.from('photos').download(`${household}/${recipeId}/${n}.jpg`)) ?? undefined;
+      },
+    },
+    async setPhotoCount(id: string, count: number) {
+      check(await db.from('recipes').update({ photo_count: count }).eq('household_id', household).eq('id', id));
+    },
+    async markCooked(id: string, cooked: boolean) {
+      check(await db.from('recipes').update({ marked_cooked: cooked }).eq('household_id', household).eq('id', id));
     },
     async plan(slot: PlanSlot) {
       check(await db.from('plan_slots').upsert({ household_id: household, date: slot.date, meal: slot.meal, recipe_id: slot.recipeId }));

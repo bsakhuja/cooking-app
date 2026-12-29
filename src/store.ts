@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { parseCrouton, type ImportResult } from './core/crouton';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './core/sample';
 import type { CookLogEntry, PlanSlot, Recipe } from './core/types';
-import { readLocal, writeLocal } from './data/local';
+import { idbGet, idbPut } from './data/idb';
+import { localPhotos } from './data/photos';
 import type { Remote } from './data/supabase';
 
 interface State { recipes: Recipe[]; log: CookLogEntry[]; plan: PlanSlot[]; people: string[] }
@@ -17,7 +18,7 @@ export function useStore(remote?: Remote, people?: string[]) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const load = remote ? remote.load() : readLocal<State>();
+    const load = remote ? remote.load() : idbGet<State>('state', 'v1');
     load
       .then((data) => { setS((p) => ({ ...p, ...data })); setLoading(false); })
       // On failure stay in the loading state for writes, so sample data never overwrites a saved library.
@@ -26,7 +27,7 @@ export function useStore(remote?: Remote, people?: string[]) {
 
   useEffect(() => {
     if (remote || loading) return;
-    writeLocal(s).catch(() => setError('Browser storage failed; changes will not be kept.'));
+    idbPut('state', 'v1', s).catch(() => setError('Browser storage failed; changes will not be kept.'));
   }, [s, remote, loading]);
 
   const save = (op?: Promise<void>) => op?.catch((e: Error) => setError(`Not saved, reload and retry: ${e.message}`));
@@ -38,8 +39,9 @@ export function useStore(remote?: Remote, people?: string[]) {
     local: !remote,
     async importCrouton(json: unknown): Promise<ImportResult> {
       const res = parseCrouton(json, s.recipes);
-      await remote?.addRecipes(res.recipes);
-      setS((p) => ({ ...p, recipes: [...p.recipes, ...res.recipes] }));
+      await remote?.addRecipes([...res.recipes, ...res.updates]);
+      const changed = new Map(res.updates.map((r) => [r.id, r]));
+      setS((p) => ({ ...p, recipes: [...p.recipes.map((r) => changed.get(r.id) ?? r), ...res.recipes] }));
       return res;
     },
     clearSamples: () => {
@@ -56,9 +58,15 @@ export function useStore(remote?: Remote, people?: string[]) {
       setS((p) => ({ ...p, log: [...p.log, entry] }));
       save(remote?.addLog(entry));
     },
-    markCooked(id: string) {
-      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, markedCooked: true } : r)) }));
-      save(remote?.markCooked(id));
+    markCooked(id: string, cooked: boolean) {
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, markedCooked: cooked } : r)) }));
+      save(remote?.markCooked(id, cooked));
+    },
+    photos: remote?.photos ?? localPhotos,
+    /** Records photos already written to the photo store. Call in batches: each call saves the library. */
+    async addPhotoCounts(counts: Map<string, number>) {
+      await Promise.all([...counts].map(([id, n]) => remote?.setPhotoCount(id, n)));
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (counts.has(r.id) ? { ...r, photoCount: counts.get(r.id) } : r)) }));
     },
     togglePlan(id: string) {
       const on = s.plan.some((x) => x.recipeId === id);
