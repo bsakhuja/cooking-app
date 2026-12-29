@@ -1,5 +1,5 @@
 /** Pure helpers for cook mode: ingredient scaling and timers found in step text. */
-import { SECTION } from './types';
+import { SECTION } from './types.js';
 
 const FRACTIONS: Record<string, number> = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125 };
 const NUM = String.raw`(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?(?:\s*[½⅓⅔¼¾⅛])?|[½⅓⅔¼¾⅛])`;

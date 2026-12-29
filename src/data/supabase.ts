@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { DEFAULT_SETTINGS, type Settings, type Week } from '../core/planner';
 import type { CookLogEntry, PlanSlot, Recipe } from '../core/types';
-import { toLog, toRecipe, toSlot, fromLog, fromRecipe } from './rows';
+import { toLog, toRecipe, toSlot, toWeek, fromLog, fromRecipe, fromWeek } from './rows';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -36,12 +37,18 @@ export async function loadHousehold(db: SupabaseClient) {
 export function remote(db: SupabaseClient, household: string) {
   return {
     async load() {
-      const [recipes, log, plan] = await Promise.all([
+      const [recipes, log, plan, weeks, home] = await Promise.all([
         all(db, 'recipes', ['id']),
         all(db, 'cook_log', ['date', 'id']),
         all(db, 'plan_slots', ['date', 'meal', 'recipe_id']),
+        all(db, 'plan_weeks', ['start_date']),
+        db.from('households').select('settings').eq('id', household).single().then(check),
       ]);
-      return { recipes: recipes.map(toRecipe), log: log.map(toLog), plan: plan.map(toSlot) };
+      return {
+        recipes: recipes.map(toRecipe), log: log.map(toLog), plan: plan.map(toSlot),
+        settings: { ...DEFAULT_SETTINGS, ...(home as { settings: Partial<Settings> }).settings },
+        weeks: Object.fromEntries(weeks.map((w) => [w.start_date, toWeek(w)])) as Record<string, Week>,
+      };
     },
     async addRecipes(list: Recipe[]) {
       for (let i = 0; i < list.length; i += 200)
@@ -63,6 +70,25 @@ export function remote(db: SupabaseClient, household: string) {
     },
     async markCooked(id: string, cooked: boolean) {
       check(await db.from('recipes').update({ marked_cooked: cooked }).eq('household_id', household).eq('id', id));
+    },
+    async addToken(hash: string) {
+      check(await db.from('access_tokens').insert({ token_hash: hash, household_id: household }));
+    },
+    async revokeTokens() {
+      check(await db.from('access_tokens').delete().eq('household_id', household));
+    },
+    async saveSettings(settings: Settings) {
+      check(await db.from('households').update({ settings }).eq('id', household));
+    },
+    async saveWeek(start: string, week: Week, approved = false) {
+      check(await db.from('plan_weeks').upsert(fromWeek(start, week, approved, household)));
+    },
+    // Adds before removing, so a failure part way never loses a planned dinner.
+    async replaceSlots(added: PlanSlot[], removed: PlanSlot[]) {
+      if (added.length)
+        check(await db.from('plan_slots').upsert(added.map((s) => ({ household_id: household, date: s.date, meal: s.meal, recipe_id: s.recipeId }))));
+      for (const s of removed)
+        check(await db.from('plan_slots').delete().eq('household_id', household).eq('date', s.date).eq('meal', s.meal).eq('recipe_id', s.recipeId));
     },
     async plan(slot: PlanSlot) {
       check(await db.from('plan_slots').upsert({ household_id: household, date: slot.date, meal: slot.meal, recipe_id: slot.recipeId }));

@@ -18,3 +18,11 @@ button:disabled{opacity:.4;cursor:default}
 .signin{display:flex;flex-direction:column;gap:8px;max-width:360px;margin:40px auto}
 .section{list-style:none;font-weight:700;margin-top:8px}
 .photo{display:block;width:100%;max-height:50vh;object-fit:cover;border-radius:8px;margin:8px 0}
+nav{display:flex;gap:8px;margin-bottom:12px}nav button[aria-current]{background:#222;color:#fff}
+.weeknav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.week .guests{width:100%;box-sizing:border-box}
+.week li{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid #eee;cursor:default}
+.slot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.slot span{flex:1 1 200px;cursor:pointer}
+.dim{color:#777}.out{font-size:.8rem;color:#777;justify-self:end}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.settings{display:flex;flex-direction:column;gap:12px}.settings label{display:flex;flex-direction:column;gap:4px}

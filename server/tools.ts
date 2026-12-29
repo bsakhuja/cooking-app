@@ -1,0 +1,149 @@
+/** What the assistant can do. Each tool runs as the household token, so the database enforces the limits. */
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+import { addDays, carryOver, DEFAULT_SETTINGS, isDinner, weekDates, weekStart, type Settings } from '../src/core/planner.js';
+import { recipeStatus } from '../src/core/status.js';
+import type { CookLogEntry, PlanSlot, Recipe } from '../src/core/types.js';
+import { fromLog, fromWeek, toLog, toRecipe, toSlot, toWeek } from '../src/data/rows.js';
+
+function check<T>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data;
+}
+
+async function all(db: SupabaseClient, table: string, columns: string, order: string): Promise<any[]> {
+  const out: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const page = check(await db.from(table).select(columns).order(order).range(from, from + 999)) as unknown as any[];
+    out.push(...page);
+    if (page.length < 1000) return out;
+  }
+}
+
+async function context(db: SupabaseClient) {
+  const home = check(await db.from('households').select('id, settings').maybeSingle()) as { id: string; settings: Partial<Settings> } | null;
+  if (!home) throw new Error('This access token is not valid. Create a new one in the app under Settings, Connect Claude.');
+  const [log, plan] = await Promise.all([
+    all(db, 'cook_log', '*', 'id').then((x) => x.map(toLog)),
+    all(db, 'plan_slots', '*', 'date').then((x) => x.map(toSlot)),
+  ]);
+  return { id: home.id, settings: { ...DEFAULT_SETTINGS, ...home.settings }, log: log as CookLogEntry[], plan: plan as PlanSlot[] };
+}
+
+const summary = (r: Recipe, log: CookLogEntry[], plan: PlanSlot[]) => {
+  const cooks = log.filter((e) => e.recipeId === r.id);
+  return {
+    id: r.id, title: r.title, status: recipeStatus(r, log, plan), tags: r.tags, source: r.sourceType,
+    rating: r.rating, minutes: r.totalMinutes, lastCooked: cooks.map((e) => e.date).sort().at(-1),
+  };
+};
+
+const json = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }] });
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export function buildServer(db: SupabaseClient): McpServer {
+  const server = new McpServer({ name: 'cooking-app', version: '1.0.0' }, {
+    instructions:
+      'Meal planning for one household. To plan a week: call get_week, then search_recipes (dinners_only) and ' +
+      'get_recipe to check ingredients against the dietary rules, then save_draft_week. Honor avoid words and ' +
+      'preferred proteins, carry over unmade dinners, do not repeat recently cooked ones, and give a one-line ' +
+      'reason per pick. Drafts change nothing until a person approves them in the app.',
+  });
+
+  server.registerTool('get_week', {
+    description: 'Household planning settings plus one week: approved dinners, any draft, guests, dinners out, unmade carry-overs and recent cooks.',
+    inputSchema: { start: date.describe('Any date in the week, YYYY-MM-DD. Weeks start on Monday.') },
+    annotations: { readOnlyHint: true },
+  }, async (args) => {
+    const start = weekStart(args.start);
+    const { settings, log, plan } = await context(db);
+    const row = check(await db.from('plan_weeks').select('*').eq('start_date', start).maybeSingle());
+    const dates = weekDates(start);
+    const carried = carryOver(start, plan, log);
+    const ids = [...new Set([...carried, ...plan.filter((s) => dates.includes(s.date)).map((s) => s.recipeId)])];
+    const rows = ids.length ? (check(await db.from('recipes').select('id, title').in('id', ids)) as { id: string; title: string }[]) : [];
+    const titles = new Map(rows.map((r) => [r.id, r.title]));
+    const named = (id: string) => ({ id, title: titles.get(id) });
+    const { notDinner: _ids, ...rules } = settings;
+    const week = row ? toWeek(row) : { guests: '', dinnersOut: [], draft: null };
+    return json({
+      start, dates, settings: rules, guests: week.guests, dinnersOut: week.dinnersOut, draft: week.draft,
+      approved: plan.filter((s) => dates.includes(s.date)).map((s) => ({ date: s.date, meal: s.meal, ...named(s.recipeId) })),
+      carryOver: carried.map(named),
+      cookedSince: log.filter((e) => e.date >= addDays(start, -7 * settings.excludeWeeks)).map((e) => ({ id: e.recipeId, date: e.date, ratings: e.ratings, notes: e.notes })),
+    });
+  });
+
+  server.registerTool('search_recipes', {
+    description: 'Search the recipe library. Returns compact summaries, at most 100 per call; page with offset.',
+    inputSchema: {
+      query: z.string().optional().describe('Words that must all appear in the title, tags or ingredients'),
+      title: z.string().optional().describe('Text that must appear in the title'),
+      status: z.enum(['cooked', 'planned', 'not-cooked']).optional(),
+      dinners_only: z.boolean().optional().describe('Drop desserts, sides and the like, and anything with an avoided word'),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    annotations: { readOnlyHint: true },
+  }, async ({ query, title, status, dinners_only, offset = 0, limit = 50 }) => {
+    const { settings, log, plan } = await context(db);
+    const recipes = (await all(db, 'recipes', '*', 'id')).map(toRecipe);
+    const words = (query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    const found = recipes.filter((r) => {
+      const hay = `${r.title} ${r.tags.join(' ')} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
+      return words.every((w) => hay.includes(w)) &&
+        (!title || r.title.toLowerCase().includes(title.toLowerCase())) &&
+        (!status || recipeStatus(r, log, plan) === status) &&
+        (!dinners_only || isDinner(r, settings));
+    }).sort((a, b) => a.title.localeCompare(b.title));
+    return json({ total: found.length, offset, recipes: found.slice(offset, offset + limit).map((r) => summary(r, log, plan)) });
+  });
+
+  server.registerTool('get_recipe', {
+    description: 'Full ingredients, steps and notes for up to 10 recipes.',
+    inputSchema: { ids: z.array(z.string()).min(1).max(10) },
+    annotations: { readOnlyHint: true },
+  }, async ({ ids }) => {
+    await context(db);
+    return json((check(await db.from('recipes').select('*').in('id', ids)) as any[]).map(toRecipe));
+  });
+
+  server.registerTool('save_draft_week', {
+    description: 'Save a draft of dinners for one week, replacing any earlier draft. A person must approve it in the app.',
+    inputSchema: {
+      start: date,
+      dinners: z.array(z.object({ date, recipe_id: z.string(), reason: z.string().max(200) })).min(1).max(14),
+    },
+  }, async (args) => {
+    const start = weekStart(args.start);
+    const { id } = await context(db);
+    const outside = args.dinners.filter((d) => !weekDates(start).includes(d.date));
+    if (outside.length) throw new Error(`These dates are outside the week of ${start}: ${outside.map((d) => d.date).join(', ')}`);
+    const wanted = [...new Set(args.dinners.map((d) => d.recipe_id))];
+    const known = new Set((check(await db.from('recipes').select('id').in('id', wanted)) as { id: string }[]).map((r) => r.id));
+    const unknown = wanted.filter((x) => !known.has(x));
+    if (unknown.length) throw new Error(`Unknown recipe ids: ${unknown.join(', ')}`);
+    const row = check(await db.from('plan_weeks').select('*').eq('start_date', start).maybeSingle());
+    const week = row ? toWeek(row) : { guests: '', dinnersOut: [], draft: null };
+    const draft = args.dinners.map((d) => ({ date: d.date, recipeId: d.recipe_id, reason: d.reason }));
+    check(await db.from('plan_weeks').upsert(fromWeek(start, { ...week, draft }, false, id)));
+    return json({ saved: draft.length, week: start, next: 'Open the app, go to Week, review the draft and approve it.' });
+  });
+
+  server.registerTool('log_cook', {
+    description: 'Record that a dish was cooked. Only when the person says they cooked it.',
+    inputSchema: {
+      recipe_id: z.string(), date,
+      ratings: z.record(z.string(), z.number().int().min(1).max(5)).optional().describe('1-5 by person name'),
+      notes: z.string().max(2000).optional(),
+    },
+  }, async (args) => {
+    const { id } = await context(db);
+    const entry = { id: crypto.randomUUID(), recipeId: args.recipe_id, date: args.date, ratings: args.ratings ?? {}, notes: args.notes };
+    check(await db.from('cook_log').insert(fromLog(entry, id)));
+    return json({ logged: entry });
+  });
+
+  return server;
+}

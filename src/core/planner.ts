@@ -1,0 +1,174 @@
+/**
+ * Rule-based weekly planner. It needs no AI service: it drafts a week from the library, the cook log and the
+ * household settings. An AI planner can later produce the same DraftSlot[] and reuse draft/approve unchanged.
+ */
+import { recipeStatus } from './status.js';
+import type { CookLogEntry, PlanSlot, Recipe } from './types.js';
+
+export interface Settings {
+  nightsPerWeek: number; // cooking nights; the others are leftovers
+  newPerWeek: number;
+  excludeWeeks: number; // do not repeat anything cooked this recently
+  proteins: string[];
+  avoid: string[]; // words that rule a recipe out; a text match, not a dietary guarantee
+  location: string;
+  notDinner: string[]; // recipe ids the user marked as never a dinner
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  nightsPerWeek: 4, newPerWeek: 1, excludeWeeks: 4, proteins: [], avoid: [], location: '', notDinner: [],
+};
+
+export interface DraftSlot { date: string; recipeId: string; reason: string }
+export interface Week { guests: string; dinnersOut: string[]; draft: DraftSlot[] | null }
+export const EMPTY_WEEK: Week = { guests: '', dinnersOut: [], draft: null };
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+export function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return iso(d);
+}
+/** Monday of the week containing the date. */
+export const weekStart = (date: string) => addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+export const weekDates = (start: string) => Array.from({ length: 7 }, (_, i) => addDays(start, i));
+
+/** Dinners planned before this week that were never cooked, oldest first. */
+export function carryOver(start: string, plan: PlanSlot[], log: CookLogEntry[]): string[] {
+  const unmade = plan
+    .filter((s) => s.date < start && !log.some((e) => e.recipeId === s.recipeId && e.date >= s.date))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return [...new Set(unmade.map((s) => s.recipeId))];
+}
+
+const OTHER_COURSES = ['dessert', 'breakfast', 'side', 'beverage', 'bread'];
+// Only when the title ends with the word and has no "with"/"in": "Banana Bread" is out, "Shrimp in Garlic Sauce" stays.
+const NOT_A_MEAL = /\b(cake|cupcake|cookie|brownie|blondie|frosting|icing|ice cream|sorbet|muffin|smoothie|cocktail|granola|scone|pancake|waffle|pudding|pie|tart|crumble|cobbler|bread|biscuit|sauce|dressing|dip|jam|syrup|vinaigrette|crust|dough)s?$/i;
+const SAVORY = /pot pie|shepherd|fish cake|crab cake|salmon cake|tomato tart|savou?ry/i;
+
+const text = (r: Recipe) => `${r.title} ${r.tags.join(' ')} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
+const hasWord = (haystack: string, word: string) =>
+  new RegExp(`\\b${word.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(haystack);
+
+export function isDinner(r: Recipe, s: Settings): boolean {
+  if (s.notDinner.includes(r.id) || !r.ingredients.length) return false;
+  if (r.tags.some((t) => OTHER_COURSES.includes(t.toLowerCase()))) return false;
+  const title = r.title.trim();
+  if (NOT_A_MEAL.test(title) && !SAVORY.test(title) && !/\b(with|in)\b/i.test(title)) return false;
+  const all = text(r);
+  return !s.avoid.some((w) => w.trim() && hasWord(all, w));
+}
+
+const season = (date: string) => ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'][Number(date.slice(5, 7)) - 1];
+
+/** The household protein this recipe is built around, preferring what the title says. */
+function proteinOf(r: Recipe, s: Settings): string | undefined {
+  const named = s.proteins.filter((p) => p.trim());
+  return named.find((p) => hasWord(r.title.toLowerCase(), p)) ?? named.find((p) => hasWord(text(r), p));
+}
+
+function rating(r: Recipe, log: CookLogEntry[]): number | undefined {
+  const scores = log.filter((e) => e.recipeId === r.id).flatMap((e) => Object.values(e.ratings));
+  return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : r.rating;
+}
+
+export interface PlanInput {
+  start: string;
+  recipes: Recipe[];
+  log: CookLogEntry[];
+  plan: PlanSlot[];
+  settings: Settings;
+  week: Week;
+  random?: () => number;
+}
+
+interface Candidate { recipe: Recipe; isNew: boolean; protein?: string; score: number; reason: string }
+
+function candidates(input: PlanInput, taken: Set<string>): Candidate[] {
+  const { start, recipes, log, plan, settings, random = Math.random } = input;
+  const cutoff = addDays(start, -7 * settings.excludeWeeks);
+  const recent = new Set(log.filter((e) => e.date >= cutoff).map((e) => e.recipeId));
+  const now = season(start);
+  return recipes
+    .filter((r) => !taken.has(r.id) && !recent.has(r.id) && isDinner(r, settings))
+    .flatMap((r) => {
+      const isNew = recipeStatus(r, log, plan) !== 'cooked';
+      const stars = rating(r, log);
+      if (!isNew && stars !== undefined && stars < 3) return [];
+      const protein = proteinOf(r, settings);
+      const inSeason = r.tags.some((t) => t.toLowerCase() === now);
+      // Source priority from the spec: NYT Cooking, then saved, then new ideas.
+      const score = (protein ? 3 : 0) + (inSeason ? 2 : 0) + (stars ?? 0) +
+        (r.sourceType === 'nyt' ? 1 : r.sourceType === 'saved' ? 0.5 : 0) + random() * 4;
+      const reason = [
+        isNew ? 'New to you' : stars ? `Made before, rated ${Math.round(stars * 10) / 10}` : 'Made before',
+        protein, inSeason ? `good in ${now}` : undefined,
+      ].filter(Boolean).join(' · ');
+      return [{ recipe: r, isNew, protein, score, reason }];
+    });
+}
+
+/** Best candidate of the wanted kind (falling back to the other), penalising a repeated protein. */
+function pick(pool: Candidate[], wantNew: boolean, proteins: (string | undefined)[]): Candidate | undefined {
+  const value = (c: Candidate) => c.score - 4 * proteins.filter((p) => p && p === c.protein).length;
+  const kind = pool.filter((c) => c.isNew === wantNew);
+  return (kind.length ? kind : pool).reduce<Candidate | undefined>((best, c) => (!best || value(c) > value(best) ? c : best), undefined);
+}
+
+/** Cooking nights spread across the days at home, so leftovers fill the gaps. */
+export function cookingNights(start: string, settings: Settings, week: Week): string[] {
+  const home = weekDates(start).filter((d) => !week.dinnersOut.includes(d));
+  const n = Math.min(Math.max(0, settings.nightsPerWeek), home.length);
+  return Array.from({ length: n }, (_, i) => home[Math.floor((i * home.length) / n)]);
+}
+
+export function draftWeek(input: PlanInput): DraftSlot[] {
+  const nights = cookingNights(input.start, input.settings, input.week);
+  const byId = new Map(input.recipes.map((r) => [r.id, r]));
+  const carried = carryOver(input.start, input.plan, input.log).filter((id) => byId.has(id)).slice(0, nights.length);
+  const taken = new Set(carried);
+  const proteins = carried.map((id) => proteinOf(byId.get(id)!, input.settings));
+  const slots: DraftSlot[] = carried.map((recipeId, i) => ({ date: nights[i], recipeId, reason: 'Carried over, not made yet' }));
+  const pool = candidates(input, taken);
+  let newLeft = input.settings.newPerWeek;
+  for (const date of nights.slice(carried.length)) {
+    const c = pick(pool.filter((x) => !taken.has(x.recipe.id)), newLeft > 0, proteins);
+    if (!c) break;
+    if (c.isNew) newLeft--;
+    taken.add(c.recipe.id);
+    proteins.push(c.protein);
+    slots.push({ date, recipeId: c.recipe.id, reason: c.reason });
+  }
+  return slots;
+}
+
+/** Replaces one night with another recipe of the same kind (new or made before). */
+export function swapSlot(input: PlanInput, draft: DraftSlot[], date: string): DraftSlot[] {
+  const current = draft.find((s) => s.date === date);
+  const byId = new Map(input.recipes.map((r) => [r.id, r]));
+  const old = current && byId.get(current.recipeId);
+  const wantNew = old ? recipeStatus(old, input.log, input.plan) !== 'cooked' : false;
+  const taken = new Set(draft.map((s) => s.recipeId));
+  const others = draft.filter((s) => s.date !== date).map((s) => byId.get(s.recipeId)).filter((r) => !!r);
+  const c = pick(candidates(input, taken), wantNew, others.map((r) => proteinOf(r, input.settings)));
+  if (!c) return draft;
+  const next = { date, recipeId: c.recipe.id, reason: c.reason };
+  return draft.map((s) => (s.date === date ? next : s));
+}
+
+const key = (s: PlanSlot) => `${s.date}|${s.meal}|${s.recipeId}`;
+
+/** What approving a draft changes: this week's dinners are replaced and carried-over slots move forward. */
+export function approve(start: string, draft: DraftSlot[], plan: PlanSlot[], log: CookLogEntry[]) {
+  const dates = new Set(weekDates(start));
+  const carried = new Set(carryOver(start, plan, log));
+  const added: PlanSlot[] = draft.map((s) => ({ date: s.date, meal: 'dinner', recipeId: s.recipeId }));
+  const keep = new Set(added.map(key));
+  // A dinner already cooked this week stays on record even if the new draft leaves it out.
+  const cooked = (s: PlanSlot) => log.some((e) => e.recipeId === s.recipeId && e.date >= s.date);
+  const removed = plan.filter((s) => !keep.has(key(s)) &&
+    ((dates.has(s.date) && s.meal === 'dinner' && !cooked(s)) || (s.date < start && carried.has(s.recipeId) && !cooked(s))));
+  const gone = new Set(removed.map(key));
+  const next = [...plan.filter((s) => !gone.has(key(s)) && !keep.has(key(s))), ...added];
+  return { next, added, removed };
+}

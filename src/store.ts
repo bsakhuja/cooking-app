@@ -1,19 +1,24 @@
 import { useEffect, useState } from 'react';
 import { parseCrouton, type ImportResult } from './core/crouton';
+import { approve, DEFAULT_SETTINGS, type Settings, type Week } from './core/planner';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './core/sample';
 import type { CookLogEntry, PlanSlot, Recipe } from './core/types';
 import { idbGet, idbPut } from './data/idb';
 import { localPhotos } from './data/photos';
 import type { Remote } from './data/supabase';
 
-interface State { recipes: Recipe[]; log: CookLogEntry[]; plan: PlanSlot[]; people: string[] }
-const sample: State = { recipes: SAMPLE_RECIPES, log: SAMPLE_LOG, plan: SAMPLE_PLAN, people: ['Person A', 'Person B'] };
+interface State {
+  recipes: Recipe[]; log: CookLogEntry[]; plan: PlanSlot[]; people: string[];
+  settings: Settings; weeks: Record<string, Week>; // weeks are keyed by their Monday
+}
+const blank = { recipes: [], log: [], plan: [], settings: DEFAULT_SETTINGS, weeks: {} };
+const sample: State = { recipes: SAMPLE_RECIPES, log: SAMPLE_LOG, plan: SAMPLE_PLAN, people: ['Person A', 'Person B'], settings: DEFAULT_SETTINGS, weeks: {} };
 
-const today = () => new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD, not UTC
+export const today = () => new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD, not UTC
 
 /** Without a remote, data lives in localStorage. With one, changes apply on screen first and then save. */
 export function useStore(remote?: Remote, people?: string[]) {
-  const [s, setS] = useState<State>(() => (remote ? { recipes: [], log: [], plan: [], people: people ?? [] } : sample));
+  const [s, setS] = useState<State>(() => (remote ? { ...blank, people: people ?? [] } : sample));
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -68,6 +73,23 @@ export function useStore(remote?: Remote, people?: string[]) {
       await Promise.all([...counts].map(([id, n]) => remote?.setPhotoCount(id, n)));
       setS((p) => ({ ...p, recipes: p.recipes.map((r) => (counts.has(r.id) ? { ...r, photoCount: counts.get(r.id) } : r)) }));
     },
+    saveSettings(settings: Settings) {
+      setS((p) => ({ ...p, settings }));
+      save(remote?.saveSettings(settings));
+    },
+    saveWeek(start: string, week: Week) {
+      setS((p) => ({ ...p, weeks: { ...p.weeks, [start]: week } }));
+      save(remote?.saveWeek(start, week));
+    },
+    approveWeek(start: string) {
+      const week = s.weeks[start];
+      if (!week?.draft) return;
+      const { next, added, removed } = approve(start, week.draft, s.plan, s.log);
+      const done = { ...week, draft: null };
+      setS((p) => ({ ...p, plan: next, weeks: { ...p.weeks, [start]: done } }));
+      // The draft is cleared only after the plan is saved, so a failure leaves it there to approve again.
+      save(remote?.replaceSlots(added, removed).then(() => remote.saveWeek(start, done, true)));
+    },
     togglePlan(id: string) {
       const on = s.plan.some((x) => x.recipeId === id);
       const slot: PlanSlot = { date: today(), meal: 'dinner', recipeId: id };
@@ -76,3 +98,5 @@ export function useStore(remote?: Remote, people?: string[]) {
     },
   };
 }
+
+export type Store = ReturnType<typeof useStore>;

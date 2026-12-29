@@ -1,7 +1,7 @@
 # Cooking app (working name)
 
 Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person ratings, cook mode
-(steps, timers, scaling, screen stays on), Crouton importer (select all `.crumb` files; photos are shrunk to 1200px; re-running an import only fills gaps).
+(steps, timers, scaling, screen stays on), a rule-based weekly planner (draft, swap, approve, carry-over), Crouton importer (select all `.crumb` files; photos are shrunk to 1200px; re-running an import only fills gaps).
 
     npm install && npm run dev     # run locally on sample data (localStorage)
     npm test                       # tests, including database access rules
@@ -13,3 +13,6 @@ Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person r
 
 The first person to sign in creates the household. To add a second person, insert their lowercase email into
 `household_invites`; they join when they first sign in. Cook-mode timers do not yet alert with sound.
+
+## Connect Claude
+In the app under Settings, create a token, then add a custom connector in Claude with `<app URL>/api/mcp` and the token as a Bearer API key. The endpoint is `api/mcp.ts`; tools are in `server/tools.ts`.

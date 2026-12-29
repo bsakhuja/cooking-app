@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTimers, scaleQuantity } from './cook';
+import { findTimers, scaleQuantity } from './cook.js';
 
 describe('scaleQuantity', () => {
   it('scales whole, fraction, mixed, unicode and ranges', () => {
