@@ -66,7 +66,11 @@ export function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => v
       <p className="count">{steps[step]?.section && <>{steps[step].section} · </>}Step {total ? step + 1 : 0} of {total}</p>
       <p className="step">{text}</p>
       {findTimers(text).map((t, n) => (
-        <button key={n} onClick={() => setTimers((all) => [...all, { id: Date.now() + n, label: t.label, endsAt: Date.now() + t.seconds * 1000 }])}>
+        <button key={n} onClick={() => {
+          const start = Date.now();
+          setNow(start); // otherwise the first tick shows one second too many
+          setTimers((all) => [...all, { id: start + n, label: t.label, endsAt: start + t.seconds * 1000 }]);
+        }}>
           Start {t.label} timer
         </button>
       ))}
