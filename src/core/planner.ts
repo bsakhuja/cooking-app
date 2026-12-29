@@ -2,8 +2,8 @@
  * Rule-based weekly planner. It needs no AI service: it drafts a week from the library, the cook log and the
  * household settings. An AI planner can later produce the same DraftSlot[] and reuse draft/approve unchanged.
  */
-import { recipeStatus } from './status';
-import type { CookLogEntry, PlanSlot, Recipe } from './types';
+import { recipeStatus } from './status.js';
+import type { CookLogEntry, PlanSlot, Recipe } from './types.js';
 
 export interface Settings {
   nightsPerWeek: number; // cooking nights; the others are leftovers

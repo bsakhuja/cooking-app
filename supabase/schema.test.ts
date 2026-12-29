@@ -32,7 +32,7 @@ beforeAll(async () => {
     grant select, insert, update, delete on storage.objects to authenticated;
     insert into auth.users values ('${A}'), ('${B}'), ('${C}');
   `);
-  for (const file of ['0001_init.sql', '0002_photos.sql'])
+  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql'])
     await db.exec(readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
   await as(A, 'a@example.com');
   home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
@@ -67,9 +67,27 @@ describe('row level security', () => {
     await as(C, 'c@example.com');
     expect(await count('storage.objects')).toBe(0);
   });
+  it('lets an access token read and draft, but not approve or edit', async () => {
+    const token = 'cook_' + 'f'.repeat(64);
+    await as(A, 'a@example.com');
+    await db.exec(`insert into access_tokens (token_hash, household_id) values (encode(sha256(convert_to('${token}','UTF8')),'hex'), '${home}')`);
+    const anon = (t: string) => db.exec(`reset role; set test.uid = ''; set request.headers = '{"x-household-token":"${t}"}'; set role anon;`);
+    await anon('wrong');
+    expect(await count('recipes')).toBe(0);
+    await expect(db.exec(`insert into plan_weeks (household_id, start_date) values ('${home}', '2027-01-04')`)).rejects.toThrow(/row-level security/);
+    await anon(token);
+    expect([await count('recipes'), await count('households')]).toEqual([1, 1]);
+    await db.exec(`insert into plan_weeks (household_id, start_date, approved) values ('${home}', '2027-01-04', false)`);
+    await expect(db.exec(`update plan_weeks set approved = true`)).rejects.toThrow(/row-level security/);
+    await expect(db.exec(`update recipes set title = 'x'`)).rejects.toThrow(/permission denied/);
+    await expect(db.exec(`insert into plan_slots values ('${home}', '2027-01-04', 'dinner', 'r1')`)).rejects.toThrow(/permission denied/);
+    await expect(db.query('select * from access_tokens')).rejects.toThrow(/permission denied/);
+    await db.exec(`reset request.headers`);
+  });
   it('gives signed-out users nothing', async () => {
     await db.exec(`reset role; set role anon;`);
-    await expect(db.query('select * from recipes')).rejects.toThrow(/permission denied/);
+    expect(await count('recipes')).toBe(0);
+    await expect(db.query('select * from grocery_items')).rejects.toThrow(/permission denied/);
     await expect(db.query(`select create_household('x','y')`)).rejects.toThrow(/permission denied/);
   });
 });

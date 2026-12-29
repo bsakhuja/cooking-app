@@ -9,6 +9,7 @@ import { Photos } from './Photos';
 import type { Remote } from './data/supabase';
 import { WeekView } from './Week';
 import { SettingsForm } from './SettingsForm';
+import { Connect } from './Connect';
 
 const TABS = ['Library', 'Week', 'Settings'] as const;
 
@@ -117,6 +118,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {st.loading && <p>Loading recipes…</p>}
       {!st.loading && view === 'Week' && <WeekView st={st} onOpen={setOpen} />}
       {!st.loading && view === 'Settings' && <SettingsForm settings={st.settings} onSave={st.saveSettings} />}
+      {!st.loading && view === 'Settings' && api && <Connect addToken={api.addToken} revokeTokens={api.revokeTokens} />}
       {!st.loading && view === 'Library' && <>
       {STATUS_ORDER.map((s) => (
         <section key={s}>

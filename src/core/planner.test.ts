@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { approve, carryOver, cookingNights, DEFAULT_SETTINGS, draftWeek, EMPTY_WEEK, isDinner, swapSlot, weekStart, type PlanInput } from './planner';
-import type { Recipe } from './types';
+import { approve, carryOver, cookingNights, DEFAULT_SETTINGS, draftWeek, EMPTY_WEEK, isDinner, swapSlot, weekStart, type PlanInput } from './planner.js';
+import type { Recipe } from './types.js';
 
 const r = (id: string, title = `Dinner ${id}`, extra: Partial<Recipe> = {}): Recipe =>
   ({ id, title, sourceType: 'saved', ingredients: [{ name: 'onion' }], steps: [], tags: [], ...extra });

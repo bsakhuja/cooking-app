@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cookSteps } from './cook';
+import { cookSteps } from './cook.js';
 import { parseCrouton } from './crouton';
-import { groupByStatus, recipeStatus } from './status';
+import { groupByStatus, recipeStatus } from './status.js';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './sample';
 
 describe('status', () => {

@@ -71,6 +71,12 @@ export function remote(db: SupabaseClient, household: string) {
     async markCooked(id: string, cooked: boolean) {
       check(await db.from('recipes').update({ marked_cooked: cooked }).eq('household_id', household).eq('id', id));
     },
+    async addToken(hash: string) {
+      check(await db.from('access_tokens').insert({ token_hash: hash, household_id: household }));
+    },
+    async revokeTokens() {
+      check(await db.from('access_tokens').delete().eq('household_id', household));
+    },
     async saveSettings(settings: Settings) {
       check(await db.from('households').update({ settings }).eq('id', household));
     },

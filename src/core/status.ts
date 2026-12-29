@@ -1,4 +1,4 @@
-import type { CookLogEntry, CookStatus, PlanSlot, Recipe } from './types';
+import type { CookLogEntry, CookStatus, PlanSlot, Recipe } from './types.js';
 
 /**
  * Status is derived, never stored (spec section 4):

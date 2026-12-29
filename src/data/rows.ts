@@ -1,6 +1,6 @@
 /** Mapping between database rows (snake_case, nulls) and app types. */
-import type { Week } from '../core/planner';
-import type { CookLogEntry, PlanSlot, Recipe } from '../core/types';
+import type { Week } from '../core/planner.js';
+import type { CookLogEntry, PlanSlot, Recipe } from '../core/types.js';
 
 export const fromRecipe = (r: Recipe, household_id: string) => ({
   household_id,

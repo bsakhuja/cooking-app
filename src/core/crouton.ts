@@ -1,5 +1,5 @@
-import { formatAmount } from './cook';
-import { SECTION, type Ingredient, type Recipe } from './types';
+import { formatAmount } from './cook.js';
+import { SECTION, type Ingredient, type Recipe } from './types.js';
 
 /**
  * Crouton importer, checked against a real export of .crumb files (one JSON object per recipe).

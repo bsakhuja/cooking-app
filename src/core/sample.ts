@@ -1,4 +1,4 @@
-import type { CookLogEntry, PlanSlot, Recipe } from './types';
+import type { CookLogEntry, PlanSlot, Recipe } from './types.js';
 
 /** Generic demo data only. No household details; real data comes from the importer. */
 const r = (id: string, title: string, tags: string[], sourceType: Recipe['sourceType'], extra: Partial<Recipe> = {}): Recipe => ({
