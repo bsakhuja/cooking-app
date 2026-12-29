@@ -2,39 +2,69 @@ import { useEffect, useState } from 'react';
 import { parseCrouton, type ImportResult } from './core/crouton';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './core/sample';
 import type { CookLogEntry, PlanSlot, Recipe } from './core/types';
+import { readLocal, writeLocal } from './data/local';
+import type { Remote } from './data/supabase';
 
-/** Local-only persistence (localStorage). Swapped for the hosted database once hosting is decided. */
 interface State { recipes: Recipe[]; log: CookLogEntry[]; plan: PlanSlot[]; people: string[] }
-const KEY = 'cooking-app:v1';
-const initial: State = { recipes: SAMPLE_RECIPES, log: SAMPLE_LOG, plan: SAMPLE_PLAN, people: ['Person A', 'Person B'] };
+const sample: State = { recipes: SAMPLE_RECIPES, log: SAMPLE_LOG, plan: SAMPLE_PLAN, people: ['Person A', 'Person B'] };
 
-function load(): State {
-  try { return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return initial; }
-}
+const today = () => new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD, not UTC
 
-export function useStore() {
-  const [s, setS] = useState<State>(load);
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(s)), [s]);
+/** Without a remote, data lives in localStorage. With one, changes apply on screen first and then save. */
+export function useStore(remote?: Remote, people?: string[]) {
+  const [s, setS] = useState<State>(() => (remote ? { recipes: [], log: [], plan: [], people: people ?? [] } : sample));
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = remote ? remote.load() : readLocal<State>();
+    load
+      .then((data) => { setS((p) => ({ ...p, ...data })); setLoading(false); })
+      // On failure stay in the loading state for writes, so sample data never overwrites a saved library.
+      .catch((e: Error) => setError(`Could not load: ${e.message}`));
+  }, [remote]);
+
+  useEffect(() => {
+    if (remote || loading) return;
+    writeLocal(s).catch(() => setError('Browser storage failed; changes will not be kept.'));
+  }, [s, remote, loading]);
+
+  const save = (op?: Promise<void>) => op?.catch((e: Error) => setError(`Not saved, reload and retry: ${e.message}`));
+
   return {
     ...s,
-    importCrouton(json: unknown): ImportResult {
+    error,
+    loading,
+    local: !remote,
+    async importCrouton(json: unknown): Promise<ImportResult> {
       const res = parseCrouton(json, s.recipes);
+      await remote?.addRecipes(res.recipes);
       setS((p) => ({ ...p, recipes: [...p.recipes, ...res.recipes] }));
       return res;
     },
-    clearSamples: () => setS((p) => ({ ...p, recipes: p.recipes.filter((r) => !r.id.startsWith('s')), log: [], plan: [] })),
+    clearSamples: () => {
+      const ids = new Set(SAMPLE_RECIPES.map((r) => r.id));
+      setS((p) => ({
+        ...p,
+        recipes: p.recipes.filter((r) => !ids.has(r.id)),
+        log: p.log.filter((e) => !ids.has(e.recipeId)),
+        plan: p.plan.filter((x) => !ids.has(x.recipeId)),
+      }));
+    },
     logCook(recipeId: string, ratings: Record<string, number>, notes?: string) {
-      const entry: CookLogEntry = { id: crypto.randomUUID(), recipeId, date: new Date().toISOString().slice(0, 10), ratings, notes };
+      const entry: CookLogEntry = { id: crypto.randomUUID(), recipeId, date: today(), ratings, notes };
       setS((p) => ({ ...p, log: [...p.log, entry] }));
+      save(remote?.addLog(entry));
     },
-    markCooked: (id: string) => setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, markedCooked: true } : r)) })),
+    markCooked(id: string) {
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, markedCooked: true } : r)) }));
+      save(remote?.markCooked(id));
+    },
     togglePlan(id: string) {
-      setS((p) => {
-        const on = p.plan.some((x) => x.recipeId === id);
-        const date = new Date().toISOString().slice(0, 10);
-        return { ...p, plan: on ? p.plan.filter((x) => x.recipeId !== id) : [...p.plan, { date, meal: 'dinner', recipeId: id }] };
-      });
+      const on = s.plan.some((x) => x.recipeId === id);
+      const slot: PlanSlot = { date: today(), meal: 'dinner', recipeId: id };
+      setS((p) => ({ ...p, plan: on ? p.plan.filter((x) => x.recipeId !== id) : [...p.plan, slot] }));
+      save(on ? remote?.unplan(id) : remote?.plan(slot));
     },
-    setPeople: (people: string[]) => setS((p) => ({ ...p, people })),
   };
 }

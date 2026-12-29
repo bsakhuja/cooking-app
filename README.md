@@ -1,10 +1,15 @@
 # Cooking app (working name)
 
-Milestone 1 (local only): recipe library grouped Cooked / Planned / Not cooked, cook log with per-person ratings,
-Crouton importer (**format unverified**, awaiting a real export), sample data.
+Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person ratings, cook mode
+(steps, timers, scaling, screen stays on), Crouton importer (select all `.crumb` files; photos are not imported yet).
 
-    npm install && npm run dev     # run
-    npx vitest run                 # tests
+    npm install && npm run dev     # run locally on sample data (localStorage)
+    npm test                       # tests, including database access rules
 
-Core logic lives in `src/core` (types, derived status, importer). Persistence is localStorage until hosting is decided.
-People names are settings (`people` in the store), not hard-coded; sample data is generic.
+## Supabase
+1. Create a project, then run `supabase/migrations/0001_init.sql` in its SQL editor.
+2. Authentication > URL Configuration: set the Site URL to where the app is hosted.
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), locally or in Vercel.
+
+The first person to sign in creates the household. To add a second person, insert their lowercase email into
+`household_invites`; they join when they first sign in. Cook-mode timers do not yet alert with sound.

@@ -1,0 +1,58 @@
+// Runs the migration against in-process Postgres with a minimal stand-in for Supabase auth.
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const A = '00000000-0000-0000-0000-00000000000a';
+const B = '00000000-0000-0000-0000-00000000000b';
+const C = '00000000-0000-0000-0000-00000000000c';
+let db: PGlite;
+let home: string;
+
+async function as(uid: string, email: string) {
+  await db.exec(`reset role; set test.uid = '${uid}'; set test.email = '${email}'; set role authenticated;`);
+}
+const count = async (table: string) => (await db.query<{ n: number }>(`select count(*)::int n from ${table}`)).rows[0].n;
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(`
+    create role anon; create role authenticated;
+    create schema auth;
+    create table auth.users (id uuid primary key);
+    create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('email', current_setting('test.email', true)) $$;
+    grant usage on schema auth, public to anon, authenticated;
+    insert into auth.users values ('${A}'), ('${B}'), ('${C}');
+  `);
+  await db.exec(readFileSync(new URL('./migrations/0001_init.sql', import.meta.url), 'utf8'));
+  await as(A, 'a@example.com');
+  home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
+  await db.exec(`
+    insert into recipes (household_id, id, title) values ('${home}', 'r1', 'Soup');
+    insert into cook_log (household_id, recipe_id, date) values ('${home}', 'r1', '2026-01-01');
+    insert into household_invites values ('${home}', 'b@example.com', 'Person B');
+  `);
+});
+
+describe('row level security', () => {
+  it('hides a household from other users and blocks their writes', async () => {
+    await as(C, 'c@example.com');
+    expect(await count('recipes')).toBe(0);
+    expect(await count('cook_log')).toBe(0);
+    expect(await count('households')).toBe(0);
+    await expect(db.exec(`insert into recipes (household_id, id, title) values ('${home}', 'x', 'X')`)).rejects.toThrow(/row-level security/);
+    expect((await db.query<{ h: string | null }>(`select accept_invite() h`)).rows[0].h).toBeNull();
+  });
+  it('lets an invited email join and see the data', async () => {
+    await as(B, 'B@example.com');
+    await db.query(`select accept_invite()`);
+    expect(await count('recipes')).toBe(1);
+    expect(await count('household_members')).toBe(2);
+  });
+  it('gives signed-out users nothing', async () => {
+    await db.exec(`reset role; set role anon;`);
+    await expect(db.query('select * from recipes')).rejects.toThrow(/permission denied/);
+    await expect(db.query(`select create_household('x','y')`)).rejects.toThrow(/permission denied/);
+  });
+});

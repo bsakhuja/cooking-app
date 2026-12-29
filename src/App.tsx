@@ -2,10 +2,13 @@ import { useMemo, useState } from 'react';
 import { recipeStatus, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { useStore } from './store';
-import './index.css';
+import { CookMode, IngredientList } from './CookMode';
+import { cookSteps } from './core/cook';
+import type { Remote } from './data/supabase';
 
-export default function App() {
-  const st = useStore();
+export default function App({ api, people }: { api?: Remote; people?: string[] }) {
+  const st = useStore(api, people);
+  const [cooking, setCooking] = useState<Recipe | null>(null);
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('');
   const [msg, setMsg] = useState('');
@@ -22,13 +25,28 @@ export default function App() {
     return g;
   }, [st.recipes, st.log, st.plan, q, tag]);
 
-  async function onFile(f?: File) {
-    if (!f) return;
+  // A Crouton export is one .crumb file per recipe, so accept many at once and read them one by one.
+  async function onFiles(files: File[]) {
+    if (!files.length) return;
+    const parsed: unknown[] = [];
+    let unreadable = 0;
+    for (const [n, f] of files.entries()) {
+      if (n % 50 === 0) setMsg(`Reading ${n} of ${files.length}…`);
+      try {
+        const json = JSON.parse(await f.text());
+        for (const item of Array.isArray(json) ? json : (json.recipes ?? [json])) {
+          const { images: _images, sourceImage: _sourceImage, ...rest } = item; // free the photo data early
+          parsed.push(rest);
+        }
+      } catch {
+        unreadable++;
+      }
+    }
     try {
-      const res = st.importCrouton(JSON.parse(await f.text()));
-      setMsg(`Imported ${res.recipes.length}, ${res.duplicates} duplicates, ${res.skipped} skipped. ${res.warnings.slice(0, 3).join(' ')}`);
+      const res = await st.importCrouton(parsed);
+      setMsg(`Imported ${res.recipes.length}, ${res.duplicates} duplicates, ${res.skipped + unreadable} skipped. Photos are not imported yet.`);
     } catch (e) {
-      setMsg(`Could not read file as JSON: ${(e as Error).message}`);
+      setMsg(`Import failed: ${(e as Error).message}`);
     }
   }
 
@@ -41,10 +59,13 @@ export default function App() {
           <option value="">All tags</option>
           {tags.map((t) => <option key={t}>{t}</option>)}
         </select>
-        <label className="btn">Import Crouton file<input type="file" accept=".json,.crumb,application/json" hidden onChange={(e) => onFile(e.target.files?.[0])} /></label>
-        <button onClick={st.clearSamples}>Clear sample data</button>
+        {!st.loading && <label className="btn">Import from Crouton<input type="file" multiple accept=".json,.crumb,application/json" hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>}
+        {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
       </header>
       {msg && <p className="msg">{msg}</p>}
+      {st.error && <p className="msg">{st.error}</p>}
+      {st.loading && <p>Loading recipes…</p>}
+      {!st.loading && <>
       {STATUS_ORDER.map((s) => (
         <section key={s}>
           <h2>{STATUS_LABEL[s]} <span>{groups[s].length}</span></h2>
@@ -52,27 +73,32 @@ export default function App() {
             {groups[s].map((r) => (
               <li key={r.id} onClick={() => setOpen(r)}>
                 <b>{r.title}</b>
-                <small>{[r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...r.tags].filter(Boolean).join(' · ')}</small>
+                <small>{[r.rating && `★ ${r.rating}`, r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...r.tags].filter(Boolean).join(' · ')}</small>
               </li>
             ))}
           </ul>
         </section>
       ))}
+      </>}
       {open && (
         <aside onClick={() => setOpen(null)}>
           <div onClick={(e) => e.stopPropagation()}>
             <h3>{open.title}</h3>
             <p>Status: {STATUS_LABEL[recipeStatus(open, st.log, st.plan)]}</p>
+            <button onClick={() => { setCooking(open); setOpen(null); }}>Start cooking</button>{' '}
             <button onClick={() => st.togglePlan(open.id)}>{st.plan.some((p) => p.recipeId === open.id) ? 'Remove from plan' : 'Add to plan'}</button>{' '}
             <button onClick={() => st.markCooked(open.id)}>Mark cooked (before app)</button>
             <LogForm people={st.people} onSave={(ratings) => { st.logCook(open.id, ratings); setOpen(null); }} />
             <h4>Ingredients</h4>
-            <ul>{open.ingredients.map((i, n) => <li key={n}>{i.quantity} {i.name}</li>)}</ul>
+            <IngredientList items={open.ingredients} />
             <h4>Steps</h4>
-            <ol>{open.steps.map((s, n) => <li key={n}>{s}</li>)}</ol>
+            <ol>{cookSteps(open.steps).map((x, n) => <li key={n}>{x.section && x.section !== cookSteps(open.steps)[n - 1]?.section && <b>{x.section}<br /></b>}{x.text}</li>)}</ol>
+            {open.notes && <><h4>Notes</h4><p>{open.notes}</p></>}
+            {open.sourceUrl && /^https?:/.test(open.sourceUrl) && <p><a href={open.sourceUrl} target="_blank" rel="noreferrer">Original recipe</a></p>}
           </div>
         </aside>
       )}
+      {cooking && <CookMode recipe={cooking} onClose={() => setCooking(null)} />}
     </main>
   );
 }

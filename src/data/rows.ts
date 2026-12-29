@@ -1,0 +1,61 @@
+/** Mapping between database rows (snake_case, nulls) and app types. */
+import type { CookLogEntry, PlanSlot, Recipe } from '../core/types';
+
+export const fromRecipe = (r: Recipe, household_id: string) => ({
+  household_id,
+  id: r.id,
+  title: r.title,
+  source_url: r.sourceUrl ?? null,
+  source_name: r.sourceName ?? null,
+  source_type: r.sourceType,
+  ingredients: r.ingredients,
+  steps: r.steps,
+  tags: r.tags,
+  servings: r.servings ?? null,
+  total_minutes: r.totalMinutes ?? null,
+  notes: r.notes ?? null,
+  rating: r.rating ?? null,
+  marked_cooked: r.markedCooked ?? false,
+});
+
+export const toRecipe = (x: any): Recipe => ({
+  id: x.id,
+  title: x.title,
+  sourceUrl: x.source_url ?? undefined,
+  sourceName: x.source_name ?? undefined,
+  sourceType: x.source_type,
+  ingredients: x.ingredients,
+  steps: x.steps,
+  tags: x.tags,
+  servings: x.servings ?? undefined,
+  totalMinutes: x.total_minutes ?? undefined,
+  notes: x.notes ?? undefined,
+  rating: x.rating ?? undefined,
+  markedCooked: x.marked_cooked,
+});
+
+export const fromLog = (e: CookLogEntry, household_id: string) => ({
+  household_id,
+  id: e.id,
+  recipe_id: e.recipeId,
+  date: e.date,
+  ratings: e.ratings,
+  notes: e.notes ?? null,
+  would_repeat: e.wouldRepeat ?? null,
+});
+
+export const toLog = (x: any): CookLogEntry => ({
+  id: x.id,
+  recipeId: x.recipe_id,
+  date: x.date,
+  ratings: x.ratings,
+  notes: x.notes ?? undefined,
+  wouldRepeat: x.would_repeat ?? undefined,
+});
+
+export const toSlot = (x: any): PlanSlot => ({
+  date: x.date,
+  meal: x.meal,
+  recipeId: x.recipe_id,
+  leftoverOf: x.leftover_of ?? undefined,
+});
