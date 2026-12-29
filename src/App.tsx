@@ -7,6 +7,10 @@ import { cookSteps } from './core/cook';
 import { shrink } from './data/photos';
 import { Photos } from './Photos';
 import type { Remote } from './data/supabase';
+import { WeekView } from './Week';
+import { SettingsForm } from './SettingsForm';
+
+const TABS = ['Library', 'Week', 'Settings'] as const;
 
 export default function App({ api, people }: { api?: Remote; people?: string[] }) {
   const st = useStore(api, people);
@@ -16,6 +20,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
+  const [view, setView] = useState<(typeof TABS)[number]>('Library');
 
   const tags = useMemo(() => [...new Set(st.recipes.flatMap((r) => r.tags))].sort(), [st.recipes]);
   const groups = useMemo(() => {
@@ -96,7 +101,8 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
 
   return (
     <main>
-      <header>
+      <nav>{TABS.map((t) => <button key={t} aria-current={view === t || undefined} onClick={() => setView(t)}>{t}</button>)}</nav>
+      {view === 'Library' && <header>
         <h1>Recipes</h1>
         <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={tag} onChange={(e) => setTag(e.target.value)}>
@@ -105,11 +111,13 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         </select>
         {!st.loading && !busy && <label className="btn">Import from Crouton<input type="file" multiple accept=".json,.crumb,application/json" hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>}
         {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
-      </header>
+      </header>}
       {msg && <p className="msg">{msg}</p>}
       {st.error && <p className="msg">{st.error}</p>}
       {st.loading && <p>Loading recipes…</p>}
-      {!st.loading && <>
+      {!st.loading && view === 'Week' && <WeekView st={st} onOpen={setOpen} />}
+      {!st.loading && view === 'Settings' && <SettingsForm settings={st.settings} onSave={st.saveSettings} />}
+      {!st.loading && view === 'Library' && <>
       {STATUS_ORDER.map((s) => (
         <section key={s}>
           <h2>{STATUS_LABEL[s]} <span>{groups[s].length}</span></h2>

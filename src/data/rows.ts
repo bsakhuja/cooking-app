@@ -1,4 +1,5 @@
 /** Mapping between database rows (snake_case, nulls) and app types. */
+import type { Week } from '../core/planner';
 import type { CookLogEntry, PlanSlot, Recipe } from '../core/types';
 
 export const fromRecipe = (r: Recipe, household_id: string) => ({
@@ -60,4 +61,19 @@ export const toSlot = (x: any): PlanSlot => ({
   meal: x.meal,
   recipeId: x.recipe_id,
   leftoverOf: x.leftover_of ?? undefined,
+});
+
+// Drafts live in plan_weeks.overrides so they never appear as planned dinners before approval.
+export const fromWeek = (start_date: string, w: Week, approved: boolean, household_id: string) => ({
+  household_id,
+  start_date,
+  guests: w.guests ? [w.guests] : [],
+  overrides: { dinnersOut: w.dinnersOut, draft: w.draft },
+  approved,
+});
+
+export const toWeek = (x: any): Week => ({
+  guests: x.guests.join(', '),
+  dinnersOut: x.overrides.dinnersOut ?? [],
+  draft: x.overrides.draft ?? null,
 });

@@ -1,0 +1,80 @@
+import { useState } from 'react';
+import { addDays, draftWeek, EMPTY_WEEK, swapSlot, weekDates, weekStart, type PlanInput } from './core/planner';
+import type { Recipe } from './core/types';
+import { today, type Store } from './store';
+
+const label = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => void }) {
+  const [start, setStart] = useState(() => weekStart(today()));
+  const week = st.weeks[start] ?? EMPTY_WEEK;
+  const byId = new Map(st.recipes.map((r) => [r.id, r]));
+  const dates = weekDates(start);
+  const input: PlanInput = { start, recipes: st.recipes, log: st.log, plan: st.plan, settings: st.settings, week };
+  const approved = st.plan.filter((s) => s.meal === 'dinner' && dates.includes(s.date));
+  const slots = week.draft ?? approved.map((s) => ({ date: s.date, recipeId: s.recipeId, reason: '' }));
+
+  const toggleOut = (date: string) => {
+    const out = week.dinnersOut.includes(date);
+    st.saveWeek(start, {
+      ...week,
+      dinnersOut: out ? week.dinnersOut.filter((d) => d !== date) : [...week.dinnersOut, date],
+      draft: week.draft && (out ? week.draft : week.draft.filter((s) => s.date !== date)),
+    });
+  };
+  const never = (date: string, id: string) => {
+    const settings = { ...st.settings, notDinner: [...st.settings.notDinner, id] };
+    st.saveSettings(settings);
+    st.saveWeek(start, { ...week, draft: swapSlot({ ...input, settings }, week.draft!, date).filter((s) => s.recipeId !== id) });
+  };
+
+  let last: string | undefined; // title of the most recent dinner, for leftover nights
+  return (
+    <section className="week">
+      <div className="weeknav">
+        <button onClick={() => setStart(addDays(start, -7))}>‹</button>
+        <b>Week of {label(start)}</b>
+        <button onClick={() => setStart(addDays(start, 7))}>›</button>
+      </div>
+      <input key={start} className="guests" placeholder="Guests this week" defaultValue={week.guests}
+        onBlur={(e) => e.target.value !== week.guests && st.saveWeek(start, { ...week, guests: e.target.value })} />
+      {week.draft && <p className="msg">Draft. Nothing changes until you approve it.</p>}
+      <ul>
+        {dates.map((date) => {
+          const here = slots.filter((s) => s.date === date);
+          const out = week.dinnersOut.includes(date);
+          const leftovers = !here.length && !out ? last : undefined;
+          return (
+            <li key={date}>
+              <small>{label(date)}</small>
+              {here.map((s) => {
+                const r = byId.get(s.recipeId);
+                if (r) last = r.title;
+                return (
+                  <div key={s.recipeId} className="slot">
+                    <span onClick={() => r && onOpen(r)}><b>{r?.title ?? 'Missing recipe'}</b>{s.reason && <small> {s.reason}</small>}</span>
+                    {week.draft && <>
+                      <button onClick={() => st.saveWeek(start, { ...week, draft: swapSlot(input, week.draft!, date) })}>Swap</button>
+                      <button onClick={() => never(date, s.recipeId)}>Not a dinner</button>
+                    </>}
+                  </div>
+                );
+              })}
+              {leftovers && <span className="dim">Leftovers: {leftovers}</span>}
+              {out && <span className="dim">Eating out</span>}
+              <label className="out"><input type="checkbox" checked={out} onChange={() => toggleOut(date)} /> out</label>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="actions">
+        {week.draft ? <>
+          <button onClick={() => st.approveWeek(start)}>Approve week</button>
+          <button onClick={() => st.saveWeek(start, { ...week, draft: draftWeek(input) })}>Redraft</button>
+          <button onClick={() => st.saveWeek(start, { ...week, draft: null })}>Discard</button>
+        </> : <button onClick={() => st.saveWeek(start, { ...week, draft: draftWeek(input) })}>{approved.length ? 'Draft again' : 'Draft this week'}</button>}
+      </div>
+    </section>
+  );
+}

@@ -1,7 +1,7 @@
 # Cooking app (working name)
 
 Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person ratings, cook mode
-(steps, timers, scaling, screen stays on), Crouton importer (select all `.crumb` files; photos are shrunk to 1200px; re-running an import only fills gaps).
+(steps, timers, scaling, screen stays on), a rule-based weekly planner (draft, swap, approve, carry-over), Crouton importer (select all `.crumb` files; photos are shrunk to 1200px; re-running an import only fills gaps).
 
     npm install && npm run dev     # run locally on sample data (localStorage)
     npm test                       # tests, including database access rules
