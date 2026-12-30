@@ -3,7 +3,7 @@
  * household settings. An AI planner can later produce the same DraftSlot[] and reuse draft/approve unchanged.
  */
 import { recipeStatus, stars as starsFor } from './status.js';
-import { allTags } from './tags.js';
+import { allTags, type TagRules } from './tags.js';
 import type { CookLogEntry, PlanSlot, Recipe } from './types.js';
 
 export interface Settings {
@@ -15,6 +15,7 @@ export interface Settings {
   location: string;
   notDinner: string[]; // recipe ids the user marked as never a dinner
   servings?: number; // portions to cook per dinner; the grocery list scales to this, unset means as written
+  tagRules?: TagRules; // automatic tags turned off, renamed or removed
   staples?: string[]; // pantry items the grocery list hides; unset means the defaults
 }
 
@@ -100,7 +101,7 @@ function candidates(input: PlanInput, taken: Set<string>): Candidate[] {
       const stars = starsFor(r, log);
       if (!isNew && stars !== undefined && stars < 3) return [];
       const protein = proteinOf(r, settings);
-      const inSeason = allTags(r).some((t) => t.toLowerCase() === now);
+      const inSeason = allTags(r, settings.tagRules).some((t) => t.toLowerCase() === now);
       // Source priority from the spec: NYT Cooking, then saved, then new ideas.
       const score = (protein ? 3 : 0) + (inSeason ? 2 : 0) + (stars ?? 0) +
         (r.sourceType === 'nyt' ? 1 : r.sourceType === 'saved' ? 0.5 : 0) + random() * 4;

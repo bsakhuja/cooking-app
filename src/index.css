@@ -200,3 +200,14 @@ main>.settings{max-width:640px;margin:0 auto 16px;border:1px solid var(--line);b
   .aisles{columns:2;column-gap:16px}.aisles .aisle:first-child{margin-top:0}
 }
 @media (prefers-reduced-motion:reduce){.progress span{transition:none}}
+.pills span.auto{display:inline-flex;align-items:center;padding:0}
+.pills span.auto button{background:none;border:0;padding:3px 6px;min-height:0;font:inherit;color:inherit;box-shadow:none}
+.pills span.auto button:first-child{padding-left:12px}
+.pills span.auto button:last-child{padding-right:10px;border-left:1px dashed currentColor;border-radius:0;margin-left:4px}
+.tag-note{font-size:.8rem;opacity:.75}
+.tag-note .link{background:none;border:0;padding:0 0 0 6px;text-decoration:underline;min-height:0}
+.tag-manager ul{list-style:none;padding:0}
+.tag-manager li{padding:6px 0}
+.tag-manager summary{cursor:pointer;font-weight:600}
+.tag-manager label.check{display:flex;flex-direction:row;align-items:center;gap:8px}
+.tag-manager label.check input{width:auto}

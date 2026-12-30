@@ -33,10 +33,10 @@ async function context(db: SupabaseClient) {
   return { id: home.id, settings: { ...DEFAULT_SETTINGS, ...home.settings }, log: log as CookLogEntry[], plan: plan as PlanSlot[] };
 }
 
-const summary = (r: Recipe, log: CookLogEntry[], plan: PlanSlot[]) => {
+const summary = (r: Recipe, log: CookLogEntry[], plan: PlanSlot[], settings: Settings) => {
   const cooks = log.filter((e) => e.recipeId === r.id);
   return {
-    id: r.id, title: r.title, status: recipeStatus(r, log, plan), tags: allTags(r), source: r.sourceType,
+    id: r.id, title: r.title, status: recipeStatus(r, log, plan), tags: allTags(r, settings.tagRules), source: r.sourceType,
     rating: stars(r, log), minutes: r.totalMinutes, lastCooked: cooks.map((e) => e.date).sort().at(-1),
   };
 };
@@ -68,7 +68,7 @@ export function buildServer(db: SupabaseClient): McpServer {
     const rows = ids.length ? (check(await db.from('recipes').select('id, title').in('id', ids)) as { id: string; title: string }[]) : [];
     const titles = new Map(rows.map((r) => [r.id, r.title]));
     const named = (id: string) => ({ id, title: titles.get(id) });
-    const { notDinner: _ids, ...rules } = settings;
+    const { notDinner: _ids, tagRules: _tags, ...rules } = settings;
     const week = row ? toWeek(row) : { guests: '', dinnersOut: [], draft: null };
     return json({
       start, dates, settings: rules, guests: week.guests, dinnersOut: week.dinnersOut, draft: week.draft,
@@ -94,13 +94,13 @@ export function buildServer(db: SupabaseClient): McpServer {
     const recipes = (await all(db, 'recipes', '*', 'id')).map(toRecipe);
     const words = (query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
     const found = recipes.filter((r) => {
-      const hay = `${r.title} ${allTags(r).join(' ')} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
+      const hay = `${r.title} ${allTags(r, settings.tagRules).join(' ')} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
       return words.every((w) => hay.includes(w)) &&
         (!title || r.title.toLowerCase().includes(title.toLowerCase())) &&
         (!status || recipeStatus(r, log, plan) === status) &&
         (!dinners_only || isDinner(r, settings));
     }).sort((a, b) => a.title.localeCompare(b.title));
-    return json({ total: found.length, offset, recipes: found.slice(offset, offset + limit).map((r) => summary(r, log, plan)) });
+    return json({ total: found.length, offset, recipes: found.slice(offset, offset + limit).map((r) => summary(r, log, plan, settings)) });
   });
 
   server.registerTool('get_recipe', {

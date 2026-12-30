@@ -108,6 +108,19 @@ export function remote(db: SupabaseClient, household: string) {
     async revokeTokens() {
       check(await db.from('access_tokens').delete().eq('household_id', household));
     },
+    // Recipes that end up with the same tags are written together.
+    async setTags(recipes: { id: string; tags: string[] }[]) {
+      const groups = new Map<string, string[]>();
+      for (const r of recipes) {
+        const key = JSON.stringify(r.tags);
+        const ids = groups.get(key);
+        if (ids) ids.push(r.id);
+        else groups.set(key, [r.id]);
+      }
+      for (const [key, ids] of groups)
+        for (let i = 0; i < ids.length; i += 100)
+          check(await db.from('recipes').update({ tags: JSON.parse(key) }).eq('household_id', household).in('id', ids.slice(i, i + 100)));
+    },
     async saveSettings(settings: Settings) {
       check(await db.from('households').update({ settings }).eq('id', household));
     },

@@ -30,6 +30,11 @@ describe('automatic tags', () => {
 });
 
 describe('look-alikes', () => {
+  it('knows an oyster mushroom wherever the word mushroom sits', () => {
+    expect(autoTags(recipe('Farro Soup', ['mixed mushrooms (such as shiitake, oyster, and/or maitake)', 'farro', 'water']))).not.toContain('Shellfish');
+    expect(autoTags(recipe('Stir-Fry', ['mushrooms', 'oyster sauce', 'rice']))).not.toContain('Vegetarian');
+  });
+
   it('reads burgers, sausages and mushrooms by what is in them', () => {
     expect(autoTags(recipe('Turkey Burgers', ['ground turkey', 'buns']))).toEqual(['Turkey']);
     expect(autoTags(recipe('Chicken Sausage Pasta', ['chicken sausage', 'pasta']))).not.toContain('Pork');
