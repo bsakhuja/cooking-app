@@ -42,12 +42,18 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const closeEdit = (shown: Recipe) => { setEditing(null); setOpen(shown); };
   const closeAdd = () => { setAdding(false); setPrefill(null); };
 
-  const tags = useMemo(() => [...new Set(st.recipes.flatMap(allTags))].sort(), [st.recipes]);
+  // One entry whatever the capitals, spelled as the hand-set tag if there is one.
+  const tags = useMemo(() => {
+    const spelled = new Map<string, string>();
+    for (const t of [...st.recipes.flatMap((r) => r.tags), ...st.recipes.flatMap(autoTags)])
+      if (!spelled.has(t.toLowerCase())) spelled.set(t.toLowerCase(), t);
+    return [...spelled.values()].sort((a, b) => a.localeCompare(b));
+  }, [st.recipes]);
   const groups = useMemo(() => {
     const g: Record<CookStatus, Recipe[]> = { cooked: [], planned: [], 'not-cooked': [] };
     for (const r of st.recipes) {
       if (q && !r.title.toLowerCase().includes(q.toLowerCase())) continue;
-      if (tag && !allTags(r).includes(tag)) continue;
+      if (tag && !allTags(r).some((t) => t.toLowerCase() === tag.toLowerCase())) continue;
       g[recipeStatus(r, st.log, st.plan)].push(r);
     }
     return g;
