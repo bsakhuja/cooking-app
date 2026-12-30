@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource-variable/bricolage-grotesque'
-import '@fontsource-variable/dm-sans'
+import '@fontsource-variable/fraunces'
+import '@fontsource-variable/figtree'
 import './index.css'
 import Root from './Root.tsx'
 

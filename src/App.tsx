@@ -4,7 +4,7 @@ import type { CookStatus, Recipe } from './core/types';
 import { allTags, autoMatches } from './core/tags';
 import { removeAuto, restoreAuto, tagCounts } from './core/tag-edit';
 import { TagManager } from './TagManager';
-import { useStore } from './store';
+import { today, useStore } from './store';
 import { CookMode, IngredientList, WeightNote } from './CookMode';
 import { cookSteps } from './core/cook';
 import { shrink } from './data/photos';
@@ -62,6 +62,9 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
     }
     return g;
   }, [st.recipes, st.log, st.plan, rules, q, picked]);
+
+  const dinner = st.plan.find((p) => p.meal === 'dinner' && p.date === today());
+  const tonight = st.recipes.find((r) => r.id === dinner?.recipeId);
 
   // A Crouton export is one .crumb file per recipe, so accept many at once and read them one by one.
   async function onFiles(files: File[]) {
@@ -132,7 +135,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   return (
     <main>
       <nav className="tabs">
-        <span className="brand">Simmer &amp; Fig</span>
+        <span className="brand">Simmer <i>&amp;</i> Fig</span>
         {TABS.map((t) => <button key={t} aria-current={view === t ? 'page' : undefined} onClick={() => { setView(t); window.scrollTo(0, 0); }}><Icon name={TAB_NAME[t]} />{TAB_NAME[t]}</button>)}
       </nav>
       {view === 'Library' && <header className="library-head">
@@ -152,6 +155,11 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           </select>
         </div>
       </header>}
+      {view === 'Library' && !st.loading && tonight && !q && !picked && !only && <button className={tonight.photoCount ? 'tonight pictured' : 'tonight'} onClick={() => setOpen(tonight)}>
+        {!!tonight.photoCount && <Thumb key={tonight.id} store={st.photos} id={tonight.id} title={tonight.title} count={tonight.photoCount} large />}
+        <small>Tonight</small>
+        <b>{tonight.title}</b>
+      </button>}
       {msg && <p className="msg">{msg}</p>}
       {st.error && <p className="msg">{st.error}</p>}
       {st.loading && !st.error && <Loading />}
