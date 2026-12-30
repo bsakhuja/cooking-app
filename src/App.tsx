@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { recipeStatus, STATUS_LABEL, STATUS_ORDER } from './core/status';
+import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { useStore } from './store';
 import { CookMode, IngredientList } from './CookMode';
@@ -12,11 +12,12 @@ import { SettingsForm } from './SettingsForm';
 import { Connect } from './Connect';
 import { Groceries } from './Groceries';
 import { AddRecipe } from './AddRecipe';
+import { CookHistory, HistoryView, RatePrompt, type Rating } from './History';
 import { draftFromHash } from './core/recipe-page';
 import { forgetThumb, Icon, Thumb, type IconName } from './ui';
 
-const TABS = ['Library', 'Week', 'Groceries', 'Settings'] as const;
-const TAB_NAME: Record<(typeof TABS)[number], IconName> = { Library: 'Recipes', Week: 'Week', Groceries: 'Groceries', Settings: 'Settings' };
+const TABS = ['Library', 'Week', 'Groceries', 'History', 'Settings'] as const;
+const TAB_NAME: Record<(typeof TABS)[number], IconName> = { Library: 'Recipes', Week: 'Week', Groceries: 'Groceries', History: 'History', Settings: 'Settings' };
 // Read once at load: the "Save recipe" bookmark hands the recipe over in the address.
 const bookmarked = draftFromHash(location.hash);
 
@@ -29,6 +30,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
+  const [rating, setRating] = useState<Rating | null>(null);
   const [view, setView] = useState<(typeof TABS)[number]>('Library');
   const [adding, setAdding] = useState(!!bookmarked);
   const [prefill, setPrefill] = useState(bookmarked);
@@ -144,6 +146,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {st.loading && <p>Loading recipes…</p>}
       {!st.loading && view === 'Week' && <WeekView st={st} onOpen={setOpen} />}
       {!st.loading && view === 'Groceries' && <Groceries st={st} store={api?.grocery} />}
+      {!st.loading && view === 'History' && <HistoryView st={st} onOpen={setOpen} />}
       {!st.loading && view === 'Settings' && <SettingsForm settings={st.settings} onSave={st.saveSettings} />}
       {!st.loading && view === 'Settings' && api && <Connect addToken={api.addToken} revokeTokens={api.revokeTokens} />}
       {!st.loading && view === 'Library' && <>
@@ -156,7 +159,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                   <button className="card" onClick={() => setOpen(r)}>
                     <span className="pic">
                       <Thumb store={st.photos} id={r.id} title={r.title} count={r.photoCount} />
-                      {s === 'planned' ? <span className="badge hot">Planned</span> : r.rating ? <span className="badge">★ {r.rating}</span> : null}
+                      {s === 'planned' ? <span className="badge hot">Planned</span> : stars(r, st.log) ? <span className="badge">★ {stars(r, st.log)}</span> : null}
                     </span>
                     <b>{r.title}</b>
                     <small>{[r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...r.tags].filter(Boolean).join(' · ')}</small>
@@ -184,18 +187,23 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
               </div>
               <h3>{open.title}</h3>
               <p className="pills">
-                {[STATUS_LABEL[recipeStatus(open, st.log, st.plan)], open.totalMinutes && `${open.totalMinutes} min`, open.servings && `Serves ${open.servings}`, open.rating && `★ ${open.rating}`, ...open.tags]
+                {[STATUS_LABEL[recipeStatus(open, st.log, st.plan)], open.totalMinutes && `${open.totalMinutes} min`, open.servings && `Serves ${open.servings}`, stars(open, st.log) && `★ ${stars(open, st.log)}`, ...open.tags]
                   .filter(Boolean).map((x, n) => <span key={n}>{x}</span>)}
               </p>
               <div className="actions">
                 <button className="primary grow" onClick={() => { setCooking(open); setOpen(null); }}>Start cooking</button>
                 <button onClick={() => st.togglePlan(open.id)}>{st.plan.some((p) => p.recipeId === open.id) ? 'Remove from plan' : 'Add to plan'}</button>
+                <button onClick={() => { setRating({ recipe: open, cooked: true }); }}>I cooked this</button>
                 <button onClick={() => { setEditing(open); setOpen(null); }}>Edit</button>
                 {open.markedCooked
-                  ? <button onClick={() => { st.markCooked(open.id, false); setOpen({ ...open, markedCooked: false }); }}>Remove cooked mark</button>
-                  : <button onClick={() => { st.markCooked(open.id, true); setOpen({ ...open, markedCooked: true }); }}>Mark cooked (before app)</button>}
+                  ? <button onClick={() => { st.markCooked(open.id, false); setOpen({ ...open, markedCooked: false }); }}>Undo “made before”</button>
+                  : !st.log.some((e) => e.recipeId === open.id) && <button onClick={() => {
+                      st.markCooked(open.id, true);
+                      setOpen({ ...open, markedCooked: true });
+                      setRating({ recipe: open, cooked: false });
+                    }}>I’ve made this before</button>}
               </div>
-              <LogForm people={st.people} onSave={(ratings) => { st.logCook(open.id, ratings); setOpen(null); }} />
+              <CookHistory st={st} recipeId={open.id} />
             </div>
             <div className="recipe-text">
               <h4>Ingredients</h4>
@@ -216,25 +224,12 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         key={editing.id} initial={null} editing={editing} existing={st.recipes} onClose={() => closeEdit(editing)}
         onSave={async (r) => { await st.updateRecipe(r); closeEdit(r); }}
       />}
-      {cooking && <CookMode recipe={cooking} onClose={() => setCooking(null)} />}
+      {cooking && <CookMode recipe={cooking} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}
+      {rating && <RatePrompt
+        rating={rating} people={st.people} onClose={() => setRating(null)}
+        onCooked={(ratings) => { st.logCook(rating.recipe.id, ratings); setRating(null); }}
+        onStars={(n) => { st.rate(rating.recipe.id, n); setOpen((o) => (o?.id === rating.recipe.id ? { ...o, rating: n } : o)); setRating(null); }}
+      />}
     </main>
-  );
-}
-
-function LogForm({ people, onSave }: { people: string[]; onSave: (r: Record<string, number>) => void }) {
-  const [r, setR] = useState<Record<string, number>>({});
-  return (
-    <fieldset>
-      <legend>Log a cook</legend>
-      {people.map((p) => (
-        <label key={p}>{p}{' '}
-          <select value={r[p] ?? ''} onChange={(e) => setR({ ...r, [p]: Number(e.target.value) })}>
-            <option value="">skip</option>
-            {[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}
-          </select>{' '}
-        </label>
-      ))}
-      <button onClick={() => onSave(Object.fromEntries(Object.entries(r).filter(([, v]) => v)))}>Save</button>
-    </fieldset>
   );
 }

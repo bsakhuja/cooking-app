@@ -56,7 +56,7 @@ export function useStore(remote?: Remote, people?: string[]) {
     },
     async updateRecipe(recipe: Recipe) {
       await remote?.updateRecipe(recipe);
-      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === recipe.id ? recipe : r)) }));
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === recipe.id ? { ...recipe, rating: r.rating, markedCooked: r.markedCooked, photoCount: r.photoCount } : r)) }));
     },
     clearSamples: () => {
       const ids = new Set(SAMPLE_RECIPES.map((r) => r.id));
@@ -71,6 +71,14 @@ export function useStore(remote?: Remote, people?: string[]) {
       const entry: CookLogEntry = { id: crypto.randomUUID(), recipeId, date: today(), ratings, notes };
       setS((p) => ({ ...p, log: [...p.log, entry] }));
       save(remote?.addLog(entry));
+    },
+    removeLog(id: string) {
+      setS((p) => ({ ...p, log: p.log.filter((e) => e.id !== id) }));
+      save(remote?.removeLog(id));
+    },
+    rate(id: string, rating: number) {
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, rating } : r)) }));
+      save(remote?.rate(id, rating));
     },
     markCooked(id: string, cooked: boolean) {
       setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, markedCooked: cooked } : r)) }));

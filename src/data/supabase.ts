@@ -76,6 +76,12 @@ export function remote(db: SupabaseClient, household: string) {
     async addLog(e: CookLogEntry) {
       check(await db.from('cook_log').insert(fromLog(e, household)));
     },
+    async removeLog(id: string) {
+      check(await db.from('cook_log').delete().eq('household_id', household).eq('id', id));
+    },
+    async rate(id: string, rating: number) {
+      check(await db.from('recipes').update({ rating }).eq('household_id', household).eq('id', id));
+    },
     grocery: remoteGrocery(db, household),
     photos: {
       async put(recipeId: string, n: number, photo: Blob) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cookSteps } from './cook.js';
 import { parseCrouton } from './crouton';
-import { groupByStatus, recipeStatus } from './status.js';
+import { groupByStatus, recipeStatus, stars } from './status.js';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './sample';
 
 describe('status', () => {
@@ -68,5 +68,15 @@ describe('crouton import', () => {
     expect(cookSteps(r.steps)).toEqual([{ text: 'Whisk.', section: 'Make it' }]);
     expect(r.rating).toBeUndefined();
     expect(JSON.stringify(r)).not.toContain('AAAA');
+  });
+});
+
+describe('stars', () => {
+  const r = { id: 'x', title: 'X', sourceType: 'other' as const, ingredients: [], steps: [], tags: [], rating: 2 };
+  const entry = (ratings: Record<string, number>) => ({ id: 'e', recipeId: 'x', date: '2026-01-01', ratings });
+  it('averages history ratings, else keeps the recipe rating', () => {
+    expect(stars(r, [])).toBe(2);
+    expect(stars(r, [entry({})])).toBe(2);
+    expect(stars(r, [entry({ a: 5, b: 4 }), entry({ a: 4 })])).toBe(4.3);
   });
 });
