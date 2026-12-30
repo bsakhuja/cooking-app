@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { addDays, draftWeek, EMPTY_WEEK, swapSlot, weekDates, weekStart, type PlanInput } from './core/planner';
+import { DinnerPicker } from './DinnerPicker';
+import { addDays, draftWeek, EMPTY_WEEK, suggest, swapSlot, weekDates, weekStart, type PlanInput } from './core/planner';
 import type { Recipe } from './core/types';
 import { today, type Store } from './store';
 import { Thumb } from './ui';
@@ -9,6 +10,7 @@ const label = (date: string) =>
 
 export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => void }) {
   const [start, setStart] = useState(() => weekStart(today()));
+  const [picking, setPicking] = useState<{ date: string; from?: string } | null>(null);
   const week = st.weeks[start] ?? EMPTY_WEEK;
   const byId = new Map(st.recipes.map((r) => [r.id, r]));
   const dates = weekDates(start);
@@ -27,7 +29,7 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
   const never = (date: string, id: string) => {
     const settings = { ...st.settings, notDinner: [...st.settings.notDinner, id] };
     st.saveSettings(settings);
-    st.saveWeek(start, { ...week, draft: swapSlot({ ...input, settings }, week.draft!, date).filter((s) => s.recipeId !== id) });
+    st.saveWeek(start, { ...week, draft: swapSlot({ ...input, settings }, week.draft!, date, id).filter((s) => s.recipeId !== id) });
   };
 
   let last: string | undefined; // title of the most recent dinner, for leftover nights
@@ -58,15 +60,17 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
                       <Thumb store={st.photos} id={s.recipeId} title={r?.title ?? '?'} count={r?.photoCount} />
                       <span><b>{r?.title ?? 'Missing recipe'}</b>{s.reason && <small>{s.reason}</small>}</span>
                     </button>
-                    {week.draft && <div className="slot-actions">
-                      <button onClick={() => st.saveWeek(start, { ...week, draft: swapSlot(input, week.draft!, date) })}>Swap</button>
-                      <button onClick={() => never(date, s.recipeId)}>Not a dinner</button>
-                    </div>}
+                    <div className="slot-actions">
+                      <button onClick={() => setPicking({ date, from: s.recipeId })}>Change</button>
+                      <button onClick={() => st.editDinner(date, s.recipeId)}>Remove</button>
+                      {week.draft && <button onClick={() => never(date, s.recipeId)}>Not a dinner</button>}
+                    </div>
                   </div>
                 );
               })}
               {leftovers && <span className="dim">Leftovers: {leftovers}</span>}
               {out && <span className="dim">Eating out</span>}
+              <button className={here.length ? 'add-dinner more' : 'add-dinner'} aria-label={`Add a dinner on ${label(date)}`} onClick={() => setPicking({ date })}>{here.length ? '+ Add another' : '+ Add dinner'}</button>
               <label className="out"><input type="checkbox" checked={out} onChange={() => toggleOut(date)} /> out</label>
             </li>
           );
@@ -79,6 +83,17 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
           <button onClick={() => st.saveWeek(start, { ...week, draft: null })}>Discard</button>
         </> : <button className="primary grow" onClick={() => st.saveWeek(start, { ...week, draft: draftWeek(input) })}>{approved.length ? 'Draft again' : 'Draft this week'}</button>}
       </div>
+      {picking && (
+        <DinnerPicker
+          title={`${picking.from ? 'Change' : 'Add'} dinner, ${label(picking.date)}`}
+          st={st}
+          onDay={new Set(slots.filter((s) => s.date === picking.date).map((s) => s.recipeId))}
+          planned={new Map(slots.map((s) => [s.recipeId, label(s.date)]))}
+          suggestion={() => suggest(input, slots, picking.date, picking.from)}
+          onPick={(recipeId, reason) => { st.editDinner(picking.date, picking.from, { date: picking.date, recipeId, reason }); setPicking(null); }}
+          onClose={() => setPicking(null)}
+        />
+      )}
     </section>
   );
 }

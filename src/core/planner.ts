@@ -151,18 +151,29 @@ export function draftWeek(input: PlanInput): DraftSlot[] {
   return slots;
 }
 
-/** Replaces one night with another recipe of the same kind (new or made before). */
-export function swapSlot(input: PlanInput, draft: DraftSlot[], date: string): DraftSlot[] {
-  const current = draft.find((s) => s.date === date);
+/** Another recipe for a night, of the same kind (new or made before) as the one it replaces. */
+export function suggest(input: PlanInput, slots: DraftSlot[], date: string, replacing?: string): DraftSlot | undefined {
   const byId = new Map(input.recipes.map((r) => [r.id, r]));
-  const old = current && byId.get(current.recipeId);
+  const old = replacing ? byId.get(replacing) : undefined;
   const wantNew = old ? recipeStatus(old, input.log, input.plan) !== 'cooked' : false;
-  const taken = new Set(draft.map((s) => s.recipeId));
-  const others = draft.filter((s) => s.date !== date).map((s) => byId.get(s.recipeId)).filter((r) => !!r);
+  const taken = new Set(slots.map((s) => s.recipeId));
+  const others = slots.filter((s) => s.date !== date || s.recipeId !== replacing).map((s) => byId.get(s.recipeId)).filter((r) => !!r);
   const c = pick(candidates(input, taken), wantNew, others.map((r) => proteinOf(r, input.settings)));
-  if (!c) return draft;
-  const next = { date, recipeId: c.recipe.id, reason: c.reason };
-  return draft.map((s) => (s.date === date ? next : s));
+  return c && { date, recipeId: c.recipe.id, reason: c.reason };
+}
+
+/** Changes one dinner in a draft: replaces `from` with `to`, adds `to` without `from`, removes without `to`. */
+export function editDraft(draft: DraftSlot[], date: string, from?: string, to?: DraftSlot): DraftSlot[] {
+  const at = draft.findIndex((s) => s.date === date && s.recipeId === from);
+  if (at < 0) return to ? [...draft, to] : draft;
+  return to ? draft.map((s, i) => (i === at ? to : s)) : draft.filter((_, i) => i !== at);
+}
+
+/** Replaces one night with a suggestion. */
+export function swapSlot(input: PlanInput, draft: DraftSlot[], date: string, recipeId?: string): DraftSlot[] {
+  const from = recipeId ?? draft.find((s) => s.date === date)?.recipeId;
+  const next = from && suggest(input, draft, date, from);
+  return next ? editDraft(draft, date, from, next) : draft;
 }
 
 const key = (s: PlanSlot) => `${s.date}|${s.meal}|${s.recipeId}`;
