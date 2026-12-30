@@ -28,6 +28,15 @@ async function all(db: SupabaseClient, table: string, order: string[]): Promise<
   }
 }
 
+/** A UUID that is always the same for the same text. */
+async function idFor(text: string) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).slice(0, 16);
+  hash[6] = (hash[6] & 0x0f) | 0x80;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+  const hex = [...hash].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return hex.replace(/(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+}
+
 export async function loadHousehold(db: SupabaseClient) {
   const mine = async () => check(await db.from('household_members').select('household_id, person_name').order('person_name')) as
     { household_id: string; person_name: string }[];
@@ -75,6 +84,13 @@ export function remote(db: SupabaseClient, household: string) {
     },
     async addLog(e: CookLogEntry) {
       check(await db.from('cook_log').insert(fromLog(e, household)));
+    },
+    // The id comes from the dinner itself, so two phones opening at once add it only once.
+    async addAutoLog(dinners: Omit<CookLogEntry, 'id'>[]): Promise<CookLogEntry[]> {
+      const entries = await Promise.all(dinners.map(async (d) => ({ ...d, id: await idFor(`${household}|${d.recipeId}|${d.date}`) })));
+      if (entries.length)
+        check(await db.from('cook_log').upsert(entries.map((e) => fromLog(e, household)), { onConflict: 'id', ignoreDuplicates: true }));
+      return entries;
     },
     async removeLog(id: string) {
       check(await db.from('cook_log').delete().eq('household_id', household).eq('id', id));

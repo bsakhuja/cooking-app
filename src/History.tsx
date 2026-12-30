@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CookLogEntry, Recipe } from './core/types';
-import type { Store } from './store';
+import { today, type Store } from './store';
 
 /** What is being rated: a cook that just happened, or a dish made before there was a date to record. */
 export interface Rating { recipe: Recipe; cooked: boolean }
@@ -19,11 +19,15 @@ function Stars({ name, value, onChange }: { name: string; value: number; onChang
 
 export function RatePrompt({ rating, people, onCooked, onStars, onClose }: {
   rating: Rating; people: string[];
-  onCooked: (ratings: Record<string, number>) => void; onStars: (n: number) => void; onClose: () => void;
+  onCooked: (ratings: Record<string, number>, date: string) => void;
+  onStars: (n: number, date?: string) => void; onClose: () => void;
 }) {
   const { recipe, cooked } = rating;
   const [each, setEach] = useState<Record<string, number>>({});
   const [one, setOne] = useState(recipe.rating ?? 0);
+  // A cook defaults to today. "Made this before" has no date unless one is picked.
+  const [date, setDate] = useState(cooked ? today() : '');
+  const past = date && date <= today() ? date : '';
   const rated = Object.fromEntries(Object.entries(each).filter(([, v]) => v));
   const any = cooked ? Object.keys(rated).length > 0 : one > 0;
 
@@ -32,12 +36,15 @@ export function RatePrompt({ rating, people, onCooked, onStars, onClose }: {
       <div role="dialog" aria-label="Rate this recipe">
         <h3>How was it?</h3>
         <p>{recipe.title}</p>
+        <label className="when">{cooked ? 'Date cooked' : 'Date cooked, if you remember'}
+          <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
+        </label>
         {cooked
           ? people.map((p) => <Stars key={p} name={p} value={each[p] ?? 0} onChange={(n) => setEach({ ...each, [p]: n })} />)
           : <Stars name="Rating" value={one} onChange={setOne} />}
         <div className="actions">
-          <button className="primary grow" disabled={!any} onClick={() => (cooked ? onCooked(rated) : onStars(one))}>Save rating</button>
-          <button onClick={() => (cooked ? onCooked({}) : onClose())}>Skip rating</button>
+          <button className="primary grow" disabled={!any || (cooked && !past)} onClick={() => (cooked ? onCooked(rated, past) : onStars(one, past))}>Save rating</button>
+          <button disabled={cooked && !past} onClick={() => (cooked ? onCooked({}, past) : past ? onStars(0, past) : onClose())}>Skip rating</button>
           {cooked && <button onClick={onClose}>Didn’t cook it</button>}
         </div>
       </div>

@@ -257,8 +257,15 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {cooking && <CookMode recipe={cooking} units={units} onUnits={setUnits} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}
       {rating && <RatePrompt
         rating={rating} people={st.people} onClose={() => setRating(null)}
-        onCooked={(ratings) => { st.logCook(rating.recipe.id, ratings); setRating(null); }}
-        onStars={(n) => { st.rate(rating.recipe.id, n); setOpen((o) => (o?.id === rating.recipe.id ? { ...o, rating: n } : o)); setRating(null); }}
+        onCooked={(ratings, date) => { st.logCook(rating.recipe.id, ratings, date); setRating(null); }}
+        onStars={(n, date) => {
+          const id = rating.recipe.id;
+          if (n) st.rate(id, n);
+          // With a date, the history entry replaces the undated "made before" mark.
+          if (date) { st.logCook(id, {}, date); st.markCooked(id, false); }
+          setOpen((o) => (o?.id === id ? { ...o, rating: n || o.rating, markedCooked: date ? false : o.markedCooked } : o));
+          setRating(null);
+        }}
       />}
     </main>
   );

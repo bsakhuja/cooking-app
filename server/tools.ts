@@ -2,6 +2,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { AUTO_NOTE, dueCooks } from '../src/core/autolog.js';
 import { recipeFromDraft } from '../src/core/draft.js';
 import { addDays, carryOver, DEFAULT_SETTINGS, isDinner, weekDates, weekStart, type Settings } from '../src/core/planner.js';
 import { recipeStatus, stars } from '../src/core/status.js';
@@ -26,11 +27,18 @@ async function all(db: SupabaseClient, table: string, columns: string, order: st
 async function context(db: SupabaseClient) {
   const home = check(await db.from('households').select('id, settings').maybeSingle()) as { id: string; settings: Partial<Settings> } | null;
   if (!home) throw new Error('This access token is not valid. Create a new one in the app under Settings, Connect Claude.');
-  const [log, plan] = await Promise.all([
+  const [log, plan, weeks] = await Promise.all([
     all(db, 'cook_log', '*', 'id').then((x) => x.map(toLog)),
     all(db, 'plan_slots', '*', 'date').then((x) => x.map(toSlot)),
+    all(db, 'plan_weeks', '*', 'start_date').then((x) => x.map(toWeek)),
   ]);
-  return { id: home.id, settings: { ...DEFAULT_SETTINGS, ...home.settings }, log: log as CookLogEntry[], plan: plan as PlanSlot[] };
+  const settings: Settings = { ...DEFAULT_SETTINGS, ...home.settings };
+  // Count dinners the app has not logged yet (nobody has opened it since). Nothing is written here.
+  // "Today" is taken 12 hours behind UTC so a US evening never counts tonight's dinner.
+  const today = new Date(Date.now() - 12 * 3600_000).toISOString().slice(0, 10);
+  const due = dueCooks(plan, log, settings, weeks.flatMap((w) => w.dinnersOut), today)
+    .map((d) => ({ ...d, id: `auto-${d.recipeId}-${d.date}`, ratings: {}, notes: AUTO_NOTE }));
+  return { id: home.id, settings, log: [...log, ...due] as CookLogEntry[], plan: plan as PlanSlot[] };
 }
 
 const summary = (r: Recipe, log: CookLogEntry[], plan: PlanSlot[], settings: Settings) => {

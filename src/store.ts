@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AUTO_NOTE, dueCooks, handledThrough } from './core/autolog';
 import { parseCrouton, type ImportResult } from './core/crouton';
 import { approve, DEFAULT_SETTINGS, type Settings, type Week } from './core/planner';
 import type { TagRules } from './core/tags';
@@ -36,6 +37,25 @@ export function useStore(remote?: Remote, people?: string[]) {
     idbPut('state', 'v1', s).catch(() => setError('Browser storage failed; changes will not be kept.'));
   }, [s, remote, loading]);
 
+  // Once per visit, after loading: dinners whose day has passed go into the cooking history.
+  const swept = useRef(false);
+  useEffect(() => {
+    if (loading || swept.current) return;
+    swept.current = true;
+    if (s.settings.autoLog === false) return;
+    const out = Object.values(s.weeks).flatMap((w) => w.dinnersOut);
+    const due = dueCooks(s.plan, s.log, s.settings, out, today()).map((d) => ({ ...d, ratings: {}, notes: AUTO_NOTE }));
+    const through = handledThrough(s.settings, today());
+    if (!due.length && through === s.settings.autoLoggedThrough) return;
+    (async () => {
+      const added = remote ? await remote.addAutoLog(due) : due.map((d) => ({ ...d, id: crypto.randomUUID() }));
+      const settings = { ...s.settings, autoLoggedThrough: through };
+      setS((p) => ({ ...p, log: [...p.log, ...added], settings: { ...p.settings, autoLoggedThrough: through } }));
+      // Saved after the entries, so a failure is retried on the next visit.
+      await remote?.saveSettings(settings);
+    })().catch((e: Error) => setError(`Could not update cooking history: ${e.message}`));
+  }, [loading, s, remote]);
+
   const setPeople = useCallback((people: string[]) => setS((p) => ({ ...p, people })), []);
   const save = (op?: Promise<void>) => op?.catch((e: Error) => setError(`Not saved, reload and retry: ${e.message}`));
 
@@ -70,10 +90,12 @@ export function useStore(remote?: Remote, people?: string[]) {
         plan: p.plan.filter((x) => !ids.has(x.recipeId)),
       }));
     },
-    logCook(recipeId: string, ratings: Record<string, number>, notes?: string) {
-      const entry: CookLogEntry = { id: crypto.randomUUID(), recipeId, date: today(), ratings, notes };
-      setS((p) => ({ ...p, log: [...p.log, entry] }));
-      save(remote?.addLog(entry));
+    logCook(recipeId: string, ratings: Record<string, number>, date = today()) {
+      const entry: CookLogEntry = { id: crypto.randomUUID(), recipeId, date, ratings };
+      // Rating a dinner the meal plan already logged replaces that entry instead of counting it twice.
+      const auto = s.log.find((e) => e.recipeId === recipeId && e.date === date && e.notes === AUTO_NOTE);
+      setS((p) => ({ ...p, log: [...p.log.filter((e) => e.id !== auto?.id), entry] }));
+      save(remote?.addLog(entry).then(() => auto && remote.removeLog(auto.id)));
     },
     removeLog(id: string) {
       setS((p) => ({ ...p, log: p.log.filter((e) => e.id !== id) }));
