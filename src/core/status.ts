@@ -15,6 +15,12 @@ export function recipeStatus(
   return 'not-cooked';
 }
 
+/** A recipe's stars: the average of every rating in its cooking history, else the recipe's own rating. */
+export function stars(recipe: Recipe, log: CookLogEntry[]): number | undefined {
+  const scores = log.filter((e) => e.recipeId === recipe.id).flatMap((e) => Object.values(e.ratings));
+  return scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : recipe.rating;
+}
+
 export const STATUS_ORDER: CookStatus[] = ['cooked', 'planned', 'not-cooked'];
 export const STATUS_LABEL: Record<CookStatus, string> = {
   cooked: 'Cooked',

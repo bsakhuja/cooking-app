@@ -18,9 +18,9 @@ export function IngredientList({ items, factor = 1, units }: { items: Ingredient
 
 interface Running { id: number; label: string; endsAt: number }
 
-interface CookProps { recipe: Recipe; units: Units; onUnits: (u: Units) => void; onClose: () => void }
+interface CookProps { recipe: Recipe; units: Units; onUnits: (u: Units) => void; onClose: () => void; onDone: () => void }
 
-export function CookMode({ recipe, units, onUnits, onClose }: CookProps) {
+export function CookMode({ recipe, units, onUnits, onClose, onDone }: CookProps) {
   const [step, setStep] = useState(0);
   const [factor, setFactor] = useState(1);
   const [timers, setTimers] = useState<Running[]>([]);
@@ -160,7 +160,9 @@ export function CookMode({ recipe, units, onUnits, onClose }: CookProps) {
       </div>
       <div className="nav">
         <button disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
-        <button className="next" disabled={step >= total - 1} onClick={() => setStep(step + 1)}>Next</button>
+        {step >= total - 1
+          ? <button className="next" onClick={onDone}>Done cooking</button>
+          : <button className="next" onClick={() => setStep(step + 1)}>Next</button>}
       </div>
     </div>
   );
