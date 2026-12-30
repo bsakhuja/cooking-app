@@ -5,10 +5,10 @@ import type { Ingredient, Recipe } from './core/types';
 
 export function IngredientList({ items, factor = 1 }: { items: Ingredient[]; factor?: number }) {
   return (
-    <ul>
+    <ul className="ingredients">
       {items.map((i, n) => i.section
         ? <li key={n} className="section">{i.name}</li>
-        : <li key={n}>{scaleQuantity(i.quantity, factor)} {i.name}</li>)}
+        : <li key={n}><b>{scaleQuantity(i.quantity, factor)}</b> <span>{i.name}</span></li>)}
     </ul>
   );
 }
@@ -57,6 +57,7 @@ export function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => v
   }, [alarm, finished]);
   useEffect(() => () => alarm.close(), [alarm]);
 
+  const [wide] = useState(() => window.matchMedia('(min-width: 860px)').matches);
   const steps = cookSteps(recipe.steps);
   const total = steps.length;
   const text = steps[step]?.text ?? 'This recipe has no steps.';
@@ -71,37 +72,45 @@ export function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => v
           {[0.5, 1, 1.5, 2, 3].map((f) => <option key={f} value={f}>{f}×</option>)}
         </select>
       </div>
-      <details>
-        <summary>Ingredients ({recipe.ingredients.length})</summary>
-        <IngredientList items={recipe.ingredients} factor={factor} />
-      </details>
-      <p className="count">{steps[step]?.section && <>{steps[step].section} · </>}Step {total ? step + 1 : 0} of {total}</p>
-      <p className="step">{text}</p>
-      {findTimers(text).map((t, n) => (
-        <button key={n} onClick={() => {
-          alarm.unlock();
-          const start = Date.now();
-          setNow(start); // otherwise the first tick shows one second too many
-          setTimers((all) => [...all, { id: start + n, label: t.label, endsAt: start + t.seconds * 1000 }]);
-        }}>
-          Start {t.label} timer
-        </button>
-      ))}
-      {timers.length > 0 && <p><small>Keep this screen open. Timers can't ring if the phone is locked or you switch apps.</small></p>}
-      <ul className="timers">
-        {timers.map((t) => {
-          const left = Math.max(0, Math.ceil((t.endsAt - now) / 1000));
-          return (
-            <li key={t.id} className={left ? '' : 'done'}>
-              {t.label}: {left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Done'}{' '}
-              <button onClick={() => setTimers((all) => all.filter((x) => x.id !== t.id))}>Dismiss</button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="progress" aria-hidden="true"><span style={{ width: `${total ? ((step + 1) / total) * 100 : 0}%` }} /></div>
+      <div className="body">
+        <div className="panel">
+          <p className="count">{steps[step]?.section && <>{steps[step].section} · </>}Step {total ? step + 1 : 0} of {total}</p>
+          <p className="step">{text}</p>
+          <div className="starts">
+            {findTimers(text).map((t, n) => (
+              <button key={n} onClick={() => {
+                alarm.unlock();
+                const start = Date.now();
+                setNow(start); // otherwise the first tick shows one second too many
+                setTimers((all) => [...all, { id: start + n, label: t.label, endsAt: start + t.seconds * 1000 }]);
+              }}>
+                Start {t.label} timer
+              </button>
+            ))}
+          </div>
+          {timers.length > 0 && <p><small>Keep this screen open. Timers can't ring if the phone is locked or you switch apps.</small></p>}
+          <ul className="timers">
+            {timers.map((t) => {
+              const left = Math.max(0, Math.ceil((t.endsAt - now) / 1000));
+              return (
+                <li key={t.id} className={left ? '' : 'done'}>
+                  <b>{left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Done'}</b>
+                  <span>{t.label}</span>
+                  <button onClick={() => setTimers((all) => all.filter((x) => x.id !== t.id))}>Dismiss</button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <details open={wide}>
+          <summary>Ingredients ({recipe.ingredients.length})</summary>
+          <IngredientList items={recipe.ingredients} factor={factor} />
+        </details>
+      </div>
       <div className="nav">
         <button disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
-        <button disabled={step >= total - 1} onClick={() => setStep(step + 1)}>Next</button>
+        <button className="next" disabled={step >= total - 1} onClick={() => setStep(step + 1)}>Next</button>
       </div>
     </div>
   );

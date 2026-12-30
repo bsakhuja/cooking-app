@@ -37,7 +37,7 @@ export function SettingsForm({ settings, onSave }: { settings: Settings; onSave:
       <h2>Grocery list</h2>
       <label>Servings to cook per dinner (blank keeps each recipe as written)<input name="servings" type="number" min={1} max={50} defaultValue={settings.servings ?? ''} /></label>
       <label>Pantry staples to hide, comma separated<input key={String(settings.staples)} name="staples" defaultValue={(settings.staples ?? DEFAULT_STAPLES).join(', ')} /></label>
-      <button>Save</button>{saved && <span> Saved</span>}
+      <button className="primary">Save</button>{saved && <span> Saved</span>}
       {settings.notDinner.length > 0 && (
         <button type="button" onClick={() => onSave({ ...settings, notDinner: [] })}>Allow all {settings.notDinner.length} "not a dinner" recipes again</button>
       )}

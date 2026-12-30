@@ -43,7 +43,7 @@ export function AddRecipe({ initial, existing, importUrl, onSave, onClose }: Pro
   );
 
   return (
-    <aside>
+    <aside className="sheet">
       <div className="settings">
         <h3>Add a recipe</h3>
         {importUrl && <>
@@ -69,7 +69,7 @@ export function AddRecipe({ initial, existing, importUrl, onSave, onClose }: Pro
           {twin && <p className="msg">You already have “{twin.title}” from this link.</p>}
           {msg && <p className="msg">{msg}</p>}
           <div className="actions">
-            <button disabled={busy || !d.title.trim()}>Save recipe</button>
+            <button className="primary grow" disabled={busy || !d.title.trim()}>Save recipe</button>
             <button type="button" onClick={onClose}>Cancel</button>
           </div>
         </form>
