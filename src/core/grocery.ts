@@ -98,9 +98,14 @@ export function isStaple(name: string, staples: string[]): boolean {
 const UNITS: Record<string, [string, number]> = {
   tsp: ['spoon', 1], teaspoon: ['spoon', 1], tbsp: ['spoon', 3], tablespoon: ['spoon', 3], cup: ['spoon', 48],
   oz: ['weight', 1], ounce: ['weight', 1], lb: ['weight', 16], pound: ['weight', 16],
-  g: ['metric', 1], gram: ['metric', 1], kg: ['metric', 1000], ml: ['liquid', 1], l: ['liquid', 1000],
+  g: ['metric', 1], gram: ['metric', 1], kg: ['metric', 1000], kilogram: ['metric', 1000],
+  ml: ['liquid', 1], milliliter: ['liquid', 1], millilitre: ['liquid', 1], l: ['liquid', 1000], liter: ['liquid', 1000], litre: ['liquid', 1000],
 };
-const COUNTED = ['can', 'bunch', 'sprig', 'clove', 'piece', 'pinch', 'packet'];
+// Counted units, which are pluralised. Any other word after a number is shown as written.
+const COUNTED = ['can', 'bunch', 'sprig', 'clove', 'piece', 'pinch', 'packet', 'stalk', 'slice', 'head', 'stick', 'jar', 'bag', 'box', 'dash', 'handful', 'fillet'];
+
+/** "cloves" to "clove", "bunches" to "bunch"; undefined for a word that is not a unit. */
+const unitOf = (word: string) => [word, word.replace(/s$/, ''), word.replace(/es$/, '')].find((w) => w in UNITS || COUNTED.includes(w));
 
 interface Amount { n: number; family: string }
 /** Reads "1 ½ cups" or "4-6"; a range counts as its upper end, so there is enough. */
@@ -110,14 +115,14 @@ export function parseAmount(quantity: string): (Amount & { rest: string }) | und
   const n = toNumber(m[3] ?? m[1]);
   const after = quantity.slice(m[0].length).trim();
   const word = after.match(/^[a-z]+/i)?.[0] ?? '';
-  const unit = word.toLowerCase().replace(/(?<=..)(es|s)$/, (s) => (/^(bunch|pinch)es$/i.test(word) || s === 's' ? '' : s));
+  const unit = unitOf(word.toLowerCase()) ?? '';
   const rest = after.slice(word.length).trim();
   if (UNITS[unit]) return { n: n * UNITS[unit][1], family: UNITS[unit][0], rest };
-  if (COUNTED.includes(unit)) return { n, family: unit, rest };
+  if (unit) return { n, family: unit, rest };
   return { n, family: '', rest: after };
 }
 
-const plural = (n: number, unit: string) => (n > 1 ? `${unit}${/ch$/.test(unit) ? 'es' : 's'}` : unit);
+const plural = (n: number, unit: string) => (n > 1 ? `${unit}${/(ch|sh|x)$/.test(unit) ? 'es' : 's'}` : unit);
 function formatTotal({ n, family }: Amount): string {
   if (family === 'spoon') {
     // Cups for a quarter or third of a cup and for anything large; "6 tbsp" reads better than "0.38 cup".
@@ -127,7 +132,8 @@ function formatTotal({ n, family }: Amount): string {
   if (family === 'weight') return n >= 16 ? `${formatAmount(n / 16)} lb` : `${formatAmount(n)} oz`;
   if (family === 'metric') return n >= 1000 ? `${formatAmount(n / 1000)} kg` : `${formatAmount(n)} g`;
   if (family === 'liquid') return n >= 1000 ? `${formatAmount(n / 1000)} l` : `${formatAmount(n)} ml`;
-  return family ? `${formatAmount(n)} ${plural(n, family)}` : formatAmount(n);
+  if (!family) return formatAmount(n);
+  return `${formatAmount(n)} ${COUNTED.includes(family) ? plural(n, family) : family}`;
 }
 
 /** How much to multiply a recipe by to feed the household. Unknown on either side means as written. */

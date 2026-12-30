@@ -39,6 +39,19 @@ describe('grocery list', () => {
     expect(parseAmount('2 ⅓-3 cups')).toMatchObject({ n: 144, family: 'spoon' });
     expect(parseAmount('12-ounce can tomatoes')).toBeUndefined();
   });
+  it('reads plural units without doubling the s', () => {
+    const amount = (...quantities: string[]) =>
+      buildList(quantities.map((quantity, n) => recipe(`r${n}`, [{ name: 'thing', quantity }])), 0, [])[0].amount;
+    expect(amount('3 cloves', '6 cloves')).toBe('9 cloves');
+    expect(amount('1 piece', '2 pieces')).toBe('3 pieces');
+    expect(amount('1 stalk', '2 stalks')).toBe('3 stalks');
+    expect(amount('8 ounces', '1 pound')).toBe('1 ½ lb');
+    expect(amount('2 liters')).toBe('2 l');
+    expect(amount('2 boxes', '1 box')).toBe('3 boxes');
+    expect(amount('1 bunch', '2 bunches')).toBe('3 bunches');
+    expect(amount('2 large', '1 large')).toBe('3 large');
+    expect(amount('8 fl oz')).toBe('8 fl oz');
+  });
   it('reads an amount left in the name', () => {
     expect(find(buildList([recipe('a', [{ name: '2 cups flour' }])], 0, []), 'flour')?.amount).toBe('2 cups');
   });
