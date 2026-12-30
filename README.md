@@ -28,13 +28,13 @@ off tags; those choices are stored in the household settings.
    templates so people can type the code where a link would open in the wrong browser.
    "Use a password instead" needs no email; set a password for a user in the SQL editor.
 
-The first person to sign in creates the household. To add a second person, insert their lowercase email into
-`household_invites`; they join when they first sign in. Cook-mode timers do not yet alert with sound.
+The first person to sign in creates the household. To add a second person, add them under Settings, Household. Cook-mode timers do not yet alert with sound.
 
 ## Household members
 With `supabase/migrations/0006_household_members.sql` run, no SQL is needed to add people: the household's creator
-owns it and adds them under Settings, Household, by name and email. They join when they sign in with that address
-(no invite email is sent, and new sign-ups must be allowed in Supabase). The owner can remove people and others can
+owns it and adds them under Settings, Household, by name and email. When they sign in with that address they are
+asked whether to join (no invite email is sent, and new sign-ups must be allowed in Supabase). Joining on request
+needs `0007_explicit_invites_and_limits.sql`, which also limits photo size and type and how much an account can store. The owner can remove people and others can
 leave; the owner cannot be removed.
 
 ## Adding recipes
