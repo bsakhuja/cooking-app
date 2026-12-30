@@ -69,6 +69,7 @@ export function AddRecipe({ initial, editing, existing, importUrl, onSave, onClo
           {field('servings', 'Servings', { type: 'number', min: 0, step: 'any' })}
           {field('totalMinutes', 'Total minutes', { type: 'number', min: 0, step: 'any' })}
           <TagField value={d.tags} typed={typedTag} known={knownTags} onTyped={setTypedTag} onChange={(tags) => setD((p) => ({ ...p, tags }))} />
+          <small>Protein, cuisine, season and course are also tagged automatically. A tag you add replaces the automatic one of that kind.</small>
           {field('sourceUrl', 'Source link', { type: editing?.sourceUrl && !/^https?:\/\/\S+$/i.test(editing.sourceUrl) ? 'text' : 'url' })}
           {area('notes', 'Notes', 3)}
           {twin && <p className="msg">You already have “{twin.title}” from this link.</p>}

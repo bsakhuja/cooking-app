@@ -6,6 +6,11 @@ Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person r
     npm install && npm run dev     # run locally on sample data (localStorage)
     npm test                       # tests, including database access rules
 
+## Tags
+Protein, cuisine, season and course tags are worked out from each recipe's title and ingredients as it is read
+(`src/core/tags.ts`). They are not saved, so they never change hand-set or imported tags. A hand-set tag replaces
+the automatic ones of the same kind.
+
 ## Supabase
 1. Create a project, then run the files in `supabase/migrations/` in order in its SQL editor.
 2. Authentication > URL Configuration: set the Site URL to where the app is hosted.

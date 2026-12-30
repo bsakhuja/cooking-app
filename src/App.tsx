@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
+import { allTags, autoTags } from './core/tags';
 import { useStore } from './store';
 import { CookMode, IngredientList } from './CookMode';
 import { cookSteps } from './core/cook';
@@ -44,12 +45,18 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const closeEdit = (shown: Recipe) => { setEditing(null); setOpen(shown); };
   const closeAdd = () => { setAdding(false); setPrefill(null); };
 
-  const tags = useMemo(() => [...new Set(st.recipes.flatMap((r) => r.tags))].sort(), [st.recipes]);
+  // One entry whatever the capitals, spelled as the hand-set tag if there is one.
+  const tags = useMemo(() => {
+    const spelled = new Map<string, string>();
+    for (const t of [...st.recipes.flatMap((r) => r.tags), ...st.recipes.flatMap(autoTags)])
+      if (!spelled.has(t.toLowerCase())) spelled.set(t.toLowerCase(), t);
+    return [...spelled.values()].sort((a, b) => a.localeCompare(b));
+  }, [st.recipes]);
   const groups = useMemo(() => {
     const g: Record<CookStatus, Recipe[]> = { cooked: [], planned: [], 'not-cooked': [] };
     for (const r of st.recipes) {
       if (q && !r.title.toLowerCase().includes(q.toLowerCase())) continue;
-      if (tag && !r.tags.includes(tag)) continue;
+      if (tag && !allTags(r).some((t) => t.toLowerCase() === tag.toLowerCase())) continue;
       g[recipeStatus(r, st.log, st.plan)].push(r);
     }
     return g;
@@ -165,7 +172,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                       {s === 'planned' ? <span className="badge hot">Planned</span> : stars(r, st.log) ? <span className="badge">★ {stars(r, st.log)}</span> : null}
                     </span>
                     <b>{r.title}</b>
-                    <small>{[r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...r.tags].filter(Boolean).join(' · ')}</small>
+                    <small>{[r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...allTags(r)].filter(Boolean).join(' · ')}</small>
                   </button>
                 </li>
               ))}
@@ -192,6 +199,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
               <p className="pills">
                 {[STATUS_LABEL[recipeStatus(open, st.log, st.plan)], open.totalMinutes && `${open.totalMinutes} min`, open.servings && `Serves ${open.servings}`, stars(open, st.log) && `★ ${stars(open, st.log)}`, ...open.tags]
                   .filter(Boolean).map((x, n) => <span key={n}>{x}</span>)}
+                {autoTags(open).map((x) => <span key={x} className="auto" title="Tagged automatically">{x}</span>)}
               </p>
               <div className="actions">
                 <button className="primary grow" onClick={() => { setCooking(open); setOpen(null); }}>Start cooking</button>
