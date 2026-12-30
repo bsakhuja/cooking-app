@@ -41,7 +41,7 @@ function thumbUrl(store: PhotoStore, id: string): Promise<string | undefined> {
 export const forgetThumb = (store: PhotoStore, id: string) => { caches.get(store)?.delete(id); };
 
 /** A recipe's first photo, loaded only once it is near the screen. Without one, its initial. */
-export function Thumb({ store, id, title, count }: { store: PhotoStore; id: string; title: string; count?: number }) {
+export function Thumb({ store, id, title, count, large }: { store: PhotoStore; id: string; title: string; count?: number; large?: boolean }) {
   const box = useRef<HTMLSpanElement>(null);
   const [url, setUrl] = useState<string>();
 
@@ -51,6 +51,12 @@ export function Thumb({ store, id, title, count }: { store: PhotoStore; id: stri
     if (!count || !el) return;
     let gone = false;
     let wait: number | undefined;
+    let own: string | undefined;
+    // A large picture uses the stored photo (not the small cached copy) and frees it when it goes.
+    if (large) {
+      store.get(id, 0).then((blob) => { if (!gone && blob) setUrl((own = URL.createObjectURL(blob))); }, () => { /* the initial stays */ });
+      return () => { gone = true; if (own) URL.revokeObjectURL(own); };
+    }
     const seen = new IntersectionObserver(([entry]) => {
       clearTimeout(wait);
       if (!entry.isIntersecting) return;
@@ -62,7 +68,7 @@ export function Thumb({ store, id, title, count }: { store: PhotoStore; id: stri
     }, { rootMargin: '300px' });
     seen.observe(el);
     return () => { gone = true; clearTimeout(wait); seen.disconnect(); };
-  }, [store, id, count]);
+  }, [store, id, count, large]);
 
   return <span ref={box} className="thumb">{url ? <img src={url} alt="" /> : <span aria-hidden="true">{title.trim().charAt(0).toUpperCase()}</span>}</span>;
 }

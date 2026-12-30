@@ -1,10 +1,11 @@
 /* Simmer & Fig */
-:root{--ink:#14261d;--mut:#52645a;--line:#e1e8e3;--acc:#14633f;--soft:#eef4f0;--hi:#ffd166;--display:'Bricolage Grotesque Variable',system-ui,sans-serif;--tabs:64px}
+/* Ripe: plum ink on cream, rose for what is current, blush for surfaces */
+:root{--bg:#fdf6f1;--ink:#2f1530;--mut:#6e566d;--line:#ebd9d3;--acc:#4a1d42;--rose:#b3264f;--soft:#f6e5e0;--hi:#f6d9d5;--display:'Fraunces Variable',Georgia,serif;--tabs:64px}
 *{box-sizing:border-box}
-body{margin:0;font:16px/1.45 'DM Sans Variable',system-ui,sans-serif;background:#fff;color:var(--ink)}
+body{margin:0;font:16px/1.45 'Figtree Variable',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
 h1,h2,h3,h4{font-family:var(--display);line-height:1.15;letter-spacing:-.01em}
-h1{font-size:2rem;font-weight:800;margin:0}h2{font-size:1.2rem;margin:24px 0 8px}h2 span{color:var(--mut);font-weight:500}
-h3{font-size:1.7rem;font-weight:800;margin:14px 0 8px}h4{font-size:1.15rem;margin:20px 0 6px}
+h1{font-size:2rem;font-weight:700;margin:0}h2{font-size:1.2rem;margin:24px 0 8px}h2 span{color:var(--mut);font-weight:500}
+h3{font-size:1.7rem;font-weight:700;margin:14px 0 8px}h4{font-size:1.15rem;margin:20px 0 6px}
 a{color:var(--acc)}small{color:var(--mut);font-size:.85rem}
 ul{list-style:none;padding:0;margin:0}
 input,select,textarea,button,.btn{font:inherit;color:inherit;border:0;border-radius:999px;background:var(--soft);min-height:44px;padding:8px 18px}
@@ -21,9 +22,9 @@ button:disabled{opacity:.4;cursor:default}
 main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + env(safe-area-inset-bottom))}
 
 /* navigation: bottom tabs on a phone, a side bar when there is room */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:1;display:flex;background:#fff;border-top:1px solid var(--line);padding:4px 4px env(safe-area-inset-bottom)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:1;display:flex;background:var(--bg);border-top:1px solid var(--line);padding:4px 4px env(safe-area-inset-bottom)}
 .tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border-radius:12px;padding:6px 0;min-height:var(--tabs);font-size:.75rem;color:var(--mut)}
-.tabs button[aria-current]{color:var(--acc);font-weight:700}
+.tabs button[aria-current]{color:var(--rose);font-weight:700}
 .brand{display:none}
 
 /* library */
@@ -34,20 +35,27 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips button[aria-pressed=true]{background:var(--ink);color:#fff}
 .chips select{max-width:180px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 12px}
-.grid li{min-width:0;content-visibility:auto;contain-intrinsic-size:auto 250px}
-.card{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;background:none;border-radius:16px;padding:0;text-align:left}
+.grid li{min-width:0;content-visibility:auto;contain-intrinsic-size:auto 101px;border-bottom:1px solid var(--line)}
+.card{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:14px;width:100%;background:none;border-radius:10px;padding:12px 0;text-align:left}
+.card>.pic{grid-row:1/-1;align-self:center}.card>b{grid-row:2}.card>small{grid-row:3}
 .card b{font-family:var(--display);font-size:1.02rem;line-height:1.2;overflow-wrap:anywhere}
 .card small{font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pic{position:relative;display:block}
+.card .badge{left:4px;bottom:4px;padding:0 7px;font-size:.7rem}
 .badge{position:absolute;left:8px;bottom:8px;background:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700}
-.badge.hot{background:var(--hi)}
-.thumb{display:flex;align-items:center;justify-content:center;aspect-ratio:1;width:100%;overflow:hidden;border-radius:16px;background:var(--soft);color:var(--acc);font:800 2.2rem var(--display)}
+.badge.hot{background:var(--rose);color:#fff}
+.thumb{display:flex;align-items:center;justify-content:center;aspect-ratio:1;width:100%;overflow:hidden;border-radius:10px;background:var(--soft);color:var(--acc);font:700 2.2rem var(--display)}
 .thumb img{width:100%;height:100%;object-fit:cover}
+
+/* tonight's dinner, above the library */
+.tonight{display:flex;flex-direction:column;gap:6px;width:100%;margin-top:16px;padding:0;background:none;border-radius:10px;text-align:left}
+.tonight .thumb{aspect-ratio:3/2}
+.tonight small{color:var(--rose);font-weight:700}
+.tonight b{font:700 1.55rem/1.15 var(--display);overflow-wrap:anywhere}
 
 /* sheets: full screen on a phone, a panel on larger screens */
 .sheet{position:fixed;inset:0;z-index:2;background:#0b1a1280;display:flex;align-items:stretch;justify-content:center}
-.sheet>div{position:relative;background:#fff;width:100%;overflow:auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+.sheet>div{position:relative;background:var(--bg);width:100%;overflow:auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
 .sheet h3{margin-top:0}
 .recipe .close{position:sticky;top:0;z-index:1;box-shadow:0 1px 6px #0002;background:#fff;margin-bottom:10px}
 .recipe h3{margin-top:14px}
@@ -87,14 +95,14 @@ legend{font-weight:700;padding:0 6px}
 .cook .bar button,.cook .bar select{background:var(--soft);color:var(--ink)}
 .progress{height:6px;border-radius:9px;background:#ffffff40}.progress span{display:block;height:100%;border-radius:9px;background:var(--hi);transition:width .2s}
 .cook>.body{flex:1 0 auto;display:flex;flex-direction:column;gap:12px}
-.cook .panel,.cook details{background:#fff;color:var(--ink);border-radius:22px;padding:18px 20px}
+.cook .panel,.cook details{background:#fff;color:var(--ink);border-radius:16px;padding:18px 20px}
 .cook .panel{flex:1 0 auto}
 .cook summary{cursor:pointer;font-weight:700;min-height:28px}
 .cook .count{color:var(--mut);font-weight:700;margin:0}
 .cook .step{font:600 1.75rem/1.3 var(--display);margin:14px 0 20px}
 .starts{display:flex;gap:8px;flex-wrap:wrap}.starts button{background:var(--hi)}
 .cook .timers li{display:flex;align-items:center;gap:14px;background:var(--hi);border-radius:18px;padding:10px 16px;margin-top:10px}
-.cook .timers b{font:800 2.2rem var(--display);font-variant-numeric:tabular-nums}
+.cook .timers b{font:700 2.2rem var(--display);font-variant-numeric:tabular-nums}
 .cook .timers span{flex:1;font-weight:700}
 .cook .timers button{background:#fff}
 .cook .timers .done{background:#a3200d;color:#fff}.cook .timers .done button{color:var(--ink)}
@@ -116,7 +124,7 @@ legend{font-weight:700;padding:0 6px}
 
 /* week and groceries */
 .weeknav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-.weeknav b{font:800 1.5rem var(--display);text-align:center}
+.weeknav b{font:700 1.5rem var(--display);text-align:center}
 .weeknav button{font-size:1.3rem;min-width:44px}
 .week .guests{width:100%}
 .days{margin:8px 0 12px}
@@ -176,14 +184,20 @@ main>.settings .settings{padding:0}
 .signin-invite{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:22px;padding:16px}
 
 @media (min-width:860px){
+  .tonight.pictured{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;gap:8px 36px}
+  .tonight .thumb{grid-row:1/-1;aspect-ratio:16/10}.tonight.pictured small{grid-row:2}.tonight.pictured b{grid-row:3;font-size:2.6rem}
   .sheet.rate{align-items:center}.sheet.rate>div{border-radius:22px}
   main{max-width:none;margin:0 0 0 220px;padding:28px 36px 48px}
-  .tabs{right:auto;top:0;width:220px;flex-direction:column;justify-content:flex-start;gap:4px;border:0;background:var(--soft);padding:24px 14px}
+  .tabs{right:auto;top:0;width:220px;flex-direction:column;justify-content:flex-start;gap:4px;border:0;border-right:1px solid var(--line);padding:24px 14px}
   .tabs button{flex:0 0 auto;flex-direction:row;gap:12px;justify-content:flex-start;min-height:44px;padding:0 12px;font-size:1rem;color:var(--ink)}
-  .tabs button[aria-current]{background:#fff}
-  .brand{display:block;font:800 1.45rem var(--display);color:var(--acc);padding:0 10px 18px}
+  .tabs button[aria-current]{background:var(--soft)}
+  .brand{display:block;font:700 1.45rem var(--display);color:var(--ink);padding:0 10px 18px}
   .library-head{grid-template-columns:1fr auto auto;grid-template-areas:'title extra add' 'search search search' 'chips chips chips'}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:22px 16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:28px 22px}
+  .grid li{border:0;contain-intrinsic-size:auto 250px}
+  .card{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:0}
+  .card>.pic{align-self:stretch}.card .thumb{aspect-ratio:4/3}
+  .card .badge{left:8px;bottom:8px;padding:2px 10px;font-size:.8rem}
   .sheet{align-items:center;padding:24px}
   .sheet>div{max-width:640px;max-height:100%;border-radius:22px;padding:24px}
   .sheet>div.recipe{max-width:1040px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px;align-content:start}
@@ -224,7 +238,7 @@ main>.settings .settings{padding:0}
 .citrus svg{width:100%;height:100%;overflow:visible}
 .slice{animation:spin 1.6s cubic-bezier(.6,-.3,.3,1.3) infinite}
 .zest{fill:none;stroke:#6da81f;stroke-width:5;stroke-linecap:round;animation:burst 1s ease-out infinite}
-.loading p{margin:0;font:800 1.25rem var(--display);color:var(--acc);animation:pop .35s cubic-bezier(.3,1.6,.6,1)}
+.loading p{margin:0;font:700 1.25rem var(--display);color:var(--acc);animation:pop .35s cubic-bezier(.3,1.6,.6,1)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes hop{0%,100%{transform:translateY(0) scale(1.06,.94)}50%{transform:translateY(-16px) scale(.97,1.03)}}
 @keyframes burst{0%{transform:scale(.7);opacity:0}30%{opacity:1}100%{transform:scale(1.12);opacity:0}}
@@ -232,3 +246,4 @@ main>.settings .settings{padding:0}
 @media (prefers-reduced-motion:reduce){.citrus,.slice,.zest,.loading p{animation:none}}
 .when{display:block;margin:0 0 12px}.when input{display:block;margin-top:4px}
 .settings label.check{display:flex;flex-direction:row;align-items:center;gap:8px}.settings label.check input{width:auto;margin:0}
+.brand i{color:var(--rose);font-weight:500}
