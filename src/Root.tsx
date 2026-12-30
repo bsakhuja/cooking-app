@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import App from './App';
+import SignIn from './SignIn';
 import { loadHousehold, remote, supabase } from './data/supabase';
 
 /** Local mode renders the app directly; with Supabase keys it requires sign-in and a household first. */
@@ -33,18 +34,7 @@ function SignedIn() {
   }
 
   if (session === undefined) return <p>Loading…</p>;
-  if (!session)
-    return (
-      <form className="signin" onSubmit={(e) => submit(e, async (f) => {
-        const { error } = await db.auth.signInWithOtp({ email: String(f.get('email')), options: { emailRedirectTo: location.origin } });
-        setMsg(error ? error.message : 'Check your email for a sign-in link.');
-      })}>
-        <h1>Second Helping</h1>
-        <input name="email" type="email" placeholder="Email" required />
-        <button className="primary">Email me a sign-in link</button>
-        <p>{msg}</p>
-      </form>
-    );
+  if (!session) return <SignIn db={db} />;
   if (home === null)
     return (
       <form className="signin" onSubmit={(e) => submit(e, async (f) => {
