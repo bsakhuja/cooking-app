@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
-import { allTags, autoTags } from './core/tags';
+import { allTags, autoMatches } from './core/tags';
+import { removeAuto, restoreAuto, tagCounts } from './core/tag-edit';
+import { TagManager } from './TagManager';
 import { useStore } from './store';
 import { CookMode, IngredientList, WeightNote } from './CookMode';
 import { cookSteps } from './core/cook';
@@ -46,22 +48,19 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const closeEdit = (shown: Recipe) => { setEditing(null); setOpen(shown); };
   const closeAdd = () => { setAdding(false); setPrefill(null); };
 
-  // One entry whatever the capitals, spelled as the hand-set tag if there is one.
-  const tags = useMemo(() => {
-    const spelled = new Map<string, string>();
-    for (const t of [...st.recipes.flatMap((r) => r.tags), ...st.recipes.flatMap(autoTags)])
-      if (!spelled.has(t.toLowerCase())) spelled.set(t.toLowerCase(), t);
-    return [...spelled.values()].sort((a, b) => a.localeCompare(b));
-  }, [st.recipes]);
+  const rules = st.settings.tagRules;
+  const tags = useMemo(() => tagCounts(st.recipes, rules).map((c) => c.tag), [st.recipes, rules]);
+  // A renamed or deleted tag no longer filters anything.
+  const picked = tags.includes(tag) ? tag : '';
   const groups = useMemo(() => {
     const g: Record<CookStatus, Recipe[]> = { cooked: [], planned: [], 'not-cooked': [] };
     for (const r of st.recipes) {
       if (q && !r.title.toLowerCase().includes(q.toLowerCase())) continue;
-      if (tag && !allTags(r).some((t) => t.toLowerCase() === tag.toLowerCase())) continue;
+      if (picked && !allTags(r, rules).some((t) => t.toLowerCase() === picked.toLowerCase())) continue;
       g[recipeStatus(r, st.log, st.plan)].push(r);
     }
     return g;
-  }, [st.recipes, st.log, st.plan, q, tag]);
+  }, [st.recipes, st.log, st.plan, rules, q, picked]);
 
   // A Crouton export is one .crumb file per recipe, so accept many at once and read them one by one.
   async function onFiles(files: File[]) {
@@ -146,7 +145,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         <div className="chips">
           <button aria-pressed={!only} onClick={() => setOnly('')}>All</button>
           {STATUS_ORDER.map((s) => <button key={s} aria-pressed={only === s} onClick={() => setOnly(s)}>{STATUS_LABEL[s]}</button>)}
-          <select aria-label="Tag" value={tag} onChange={(e) => setTag(e.target.value)}>
+          <select aria-label="Tag" value={picked} onChange={(e) => setTag(e.target.value)}>
             <option value="">All tags</option>
             {tags.map((t) => <option key={t}>{t}</option>)}
           </select>
@@ -160,6 +159,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {!st.loading && view === 'History' && <HistoryView st={st} onOpen={setOpen} />}
       {!st.loading && view === 'Settings' && <SettingsForm settings={st.settings} onSave={st.saveSettings} />}
       {!st.loading && view === 'Settings' && api && <Household api={api.household} onPeople={st.setPeople} />}
+      {!st.loading && view === 'Settings' && <TagManager st={st} />}
       {!st.loading && view === 'Settings' && api && <Connect addToken={api.addToken} revokeTokens={api.revokeTokens} />}
       {!st.loading && view === 'Library' && <>
         {STATUS_ORDER.filter((s) => !only || s === only).map((s) => (
@@ -174,7 +174,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                       {s === 'planned' ? <span className="badge hot">Planned</span> : stars(r, st.log) ? <span className="badge">★ {stars(r, st.log)}</span> : null}
                     </span>
                     <b>{r.title}</b>
-                    <small>{[r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...allTags(r)].filter(Boolean).join(' · ')}</small>
+                    <small>{[r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...allTags(r, rules)].filter(Boolean).join(' · ')}</small>
                   </button>
                 </li>
               ))}
@@ -201,8 +201,23 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
               <p className="pills">
                 {[STATUS_LABEL[recipeStatus(open, st.log, st.plan)], open.totalMinutes && `${open.totalMinutes} min`, open.servings && `Serves ${open.servings}`, stars(open, st.log) && `★ ${stars(open, st.log)}`, ...open.tags]
                   .filter(Boolean).map((x, n) => <span key={n}>{x}</span>)}
-                {autoTags(open).map((x) => <span key={x} className="auto" title="Tagged automatically">{x}</span>)}
+                {autoMatches(open, rules).map(({ rule, tag }) => (
+                  <span key={rule} className="auto">
+                    <button type="button" aria-label={`Keep tag ${tag}`} title="Keep this tag" onClick={() => {
+                      const kept = [...open.tags, tag];
+                      st.changeTags({ recipes: [{ id: open.id, tags: kept }] });
+                      setOpen({ ...open, tags: kept });
+                    }}>+ {tag}</button>
+                    <button type="button" aria-label={`Remove tag ${tag}`} title="Remove this tag" onClick={() => st.saveSettings({ ...st.settings, tagRules: removeAuto(rules ?? {}, open.id, rule) })}>×</button>
+                  </span>
+                ))}
               </p>
+              {(autoMatches(open, rules).length > 0 || !!rules?.removed?.[open.id]) && (
+                <p className="tag-note">
+                  {autoMatches(open, rules).length > 0 && 'Dashed tags are automatic and can be wrong. Tap one to keep it, or × to remove it.'}
+                  {rules?.removed?.[open.id] && <button type="button" className="link" onClick={() => st.saveSettings({ ...st.settings, tagRules: restoreAuto(rules, open.id) })}>Restore removed tags</button>}
+                </p>
+              )}
               <div className="actions">
                 <button className="primary grow" onClick={() => { setCooking(open); setOpen(null); }}>Start cooking</button>
                 <button onClick={() => st.togglePlan(open.id)}>{st.plan.some((p) => p.recipeId === open.id) ? 'Remove from plan' : 'Add to plan'}</button>

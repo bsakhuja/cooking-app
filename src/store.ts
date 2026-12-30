@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { parseCrouton, type ImportResult } from './core/crouton';
 import { approve, DEFAULT_SETTINGS, type Settings, type Week } from './core/planner';
+import type { TagRules } from './core/tags';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './core/sample';
 import type { CookLogEntry, PlanSlot, Recipe } from './core/types';
 import { idbGet, idbPut } from './data/idb';
@@ -91,6 +92,13 @@ export function useStore(remote?: Remote, people?: string[]) {
     async addPhotoCounts(counts: Map<string, number>) {
       await Promise.all([...counts].map(([id, n]) => remote?.setPhotoCount(id, n)));
       setS((p) => ({ ...p, recipes: p.recipes.map((r) => (counts.has(r.id) ? { ...r, photoCount: counts.get(r.id) } : r)) }));
+    },
+    /** Hand-set tags on some recipes, and optionally the automatic tag rules. Recipes are saved first. */
+    async changeTags({ recipes, rules }: { recipes: { id: string; tags: string[] }[]; rules?: TagRules }) {
+      const next = new Map(recipes.map((r) => [r.id, r.tags]));
+      const settings = rules && { ...s.settings, tagRules: rules };
+      setS((p) => ({ ...p, settings: settings ?? p.settings, recipes: p.recipes.map((r) => (next.has(r.id) ? { ...r, tags: next.get(r.id)! } : r)) }));
+      await save(remote?.setTags(recipes).then(async () => { if (settings) await remote.saveSettings(settings); }));
     },
     saveSettings(settings: Settings) {
       setS((p) => ({ ...p, settings }));

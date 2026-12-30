@@ -3,7 +3,8 @@
  * recipes.tags holds only hand-set and imported tags, so these can never overwrite them, new recipes get them
  * at once, and changing a rule retags the whole library. Plain word matching, so expect some misses.
  *
- * A hand-set tag of one kind (say the protein) switches off the automatic ones of that kind.
+ * A hand-set tag of one kind (say the protein) replaces the automatic ones of that kind, unless it is one of
+ * them: keeping a suggestion leaves the others in place. TagRules holds what the household turned off or renamed.
  */
 import type { Recipe } from './types.js';
 
@@ -29,7 +30,7 @@ const TITLE_PROTEINS: Rules = [
 const SEASONING = /\b(broth|stock|bouillon|sauce|fat|drippings|grease|seasoning|base|flavor(ed|ing)?|rub|spice)\b/i;
 // Anything here means a recipe is not vegetarian.
 const ANIMAL = any('chicken|turkey|beef|steaks?|pork|bacon|sausages?|ham|prosciutto|pancetta|chorizo|salami|pepperoni|lamb|veal|venison|duck|meat|meatballs?|ribs?|brisket|sirloin|flank|hot dogs?|fish|salmon|tuna|cod|halibut|tilapia|trout|anchov(y|ies)|sardines?|shrimp|prawns?|scallops?|crab|lobster|mussels?|clams?|oysters?|calamari|squid|octopus|gelatin|lard|suet|bone broth|worcestershire|dashi|bonito|mahi|swordfish|snapper|branzino|sea bass|mackerel');
-const NOT_ANIMAL = /\boysters?(?=,?( and)?( [\w-]+,?){0,3} mushrooms?)|\b(vegetarian|vegan|plant[- ]based|meatless|impossible|beyond)\s+[\w-]+( sauce| broth| stock)?|\b(oyster|hen of the woods) mushrooms?|\bbeefsteak tomato(es)?|\bfish[- ]free\b|\bcoconut meat\b/gi;
+const NOT_ANIMAL = /\b(vegetarian|vegan|plant[- ]based|meatless|impossible|beyond)\s+[\w-]+( sauce| broth| stock)?|\b(oyster|hen of the woods) mushrooms?|\bbeefsteak tomato(es)?|\bfish[- ]free\b|\bcoconut meat\b/gi;
 
 // A dish name in the title settles it; otherwise two different telltale ingredients are needed.
 const CUISINES: [tag: string, dish: RegExp, pantry: string[]][] = [
@@ -102,7 +103,9 @@ function courses(title: string): string[] {
 }
 
 function proteins(title: string, ingredients: string[], course: string[]): string[] {
-  const plain = (x: string) => x.replace(NOT_ANIMAL, ' ').replace(/\b(chicken|turkey|beef|lamb) (sausages?|bacon|ham|chorizo|pepperoni|salami)\b/gi, '$1');
+  // In "shiitake, oyster and maitake mushrooms", in either order, oyster is a mushroom.
+  const fungi = (x: string) => (/mushroom/i.test(x) ? x.replace(/\boysters?\b(?! sauce)/gi, ' ') : x);
+  const plain = (x: string) => fungi(x).replace(NOT_ANIMAL, ' ').replace(/\b(chicken|turkey|beef|lamb) (sausages?|bacon|ham|chorizo|pepperoni|salami)\b/gi, '$1');
   const name = plain(title);
   const lines = ingredients.map(plain);
   const named = [...PROTEINS, ...TITLE_PROTEINS].filter(([, w]) => w.test(name) && !SEASONING.test(name.match(w)![0])).map(([t]) => t);
@@ -137,27 +140,61 @@ function season(title: string, ingredients: string[]): string | undefined {
   return scores[0].n && scores[0].n > scores[1].n ? scores[0].tag : undefined;
 }
 
-const cache = new WeakMap<Recipe, string[]>();
+/** Every tag the rules can produce, by kind. */
+export const AUTO_TAGS: string[] = [
+  ...PROTEINS.map(([t]) => t), ...TITLE_PROTEINS.map(([t]) => t), 'Vegetarian',
+  ...CUISINES.map(([t]) => t), ...SEASONS.map(([t]) => t), ...COURSES.map(([t]) => t),
+];
 
-export function autoTags(r: Recipe): string[] {
-  let tags = cache.get(r);
-  if (tags) return tags;
+/** The household's changes to automatic tags. Keys are lower-cased; rule names are those in AUTO_TAGS. */
+export interface TagRules {
+  off?: string[]; // never added
+  renamed?: Record<string, string>; // shown under another name
+  removed?: Record<string, string[]>; // by recipe id
+}
+
+/** What a rule's tag is called in this household. */
+export const tagName = (auto: string, rules: TagRules = {}): string => rules.renamed?.[auto.toLowerCase()] ?? auto;
+
+const cache = new WeakMap<Recipe, string[][]>();
+
+function detect(r: Recipe): string[][] {
+  let found = cache.get(r);
+  if (found) return found;
   const ingredients = r.ingredients.filter((i) => !i.section).map((i) => i.name);
   const course = courses(r.title);
-  const found: string[][] = [];
+  found = [];
   found[PROTEIN] = proteins(r.title, ingredients, course);
   found[CUISINE] = [cuisine(r.title, ingredients)].filter((x) => x !== undefined);
   found[SEASON] = [season(r.title, ingredients)].filter((x) => x !== undefined);
   found[COURSE] = course;
+  cache.set(r, found);
+  return found;
+}
+
+/** The automatic tags on a recipe, each with the name of the rule behind it (needed to remove it). */
+export function autoMatches(r: Recipe, rules: TagRules = {}): { rule: string; tag: string }[] {
   const mine = r.tags.map((t) => t.trim().toLowerCase());
   // "Vegetarian" says what it is not, so beans, tofu and eggs can still be added beside it.
   const meatless = mine.some((t) => t === 'vegetarian' || t === 'vegan');
-  if (meatless) found[PROTEIN] = found[PROTEIN].filter((t) => t === 'Tofu' || t === 'Beans' || t === 'Eggs');
-  const taken = (kind: number) => mine.some((t) => KINDS[kind].has(t) && !(kind === PROTEIN && (t === 'vegetarian' || t === 'vegan')));
-  tags = found.filter((_, kind) => !taken(kind)).flat().filter((t) => !mine.includes(t.toLowerCase()));
-  cache.set(r, tags);
-  return tags;
+  const removed = rules.removed?.[r.id] ?? [];
+  const shown = new Set(mine);
+  return detect(r).flatMap((found, kind) => {
+    let matches = found.map((t) => ({ rule: t.toLowerCase(), tag: tagName(t, rules) }));
+    if (meatless && kind === PROTEIN) matches = matches.filter((m) => ['tofu', 'beans', 'eggs'].includes(m.rule));
+    const suggested = new Set(matches.map((m) => m.tag.toLowerCase()));
+    const replaced = mine.some((t) => KINDS[kind].has(t) && !suggested.has(t) &&
+      !(kind === PROTEIN && (t === 'vegetarian' || t === 'vegan')));
+    return replaced ? [] : matches.filter((m) => {
+      const name = m.tag.toLowerCase();
+      if (rules.off?.includes(m.rule) || removed.includes(m.rule) || shown.has(name)) return false;
+      shown.add(name);
+      return true;
+    });
+  });
 }
 
+export const autoTags = (r: Recipe, rules?: TagRules): string[] => autoMatches(r, rules).map((m) => m.tag);
+
 /** Hand-set tags first, then the automatic ones. Use this to show and filter; save only recipe.tags. */
-export const allTags = (r: Recipe): string[] => [...r.tags, ...autoTags(r)];
+export const allTags = (r: Recipe, rules?: TagRules): string[] => [...r.tags, ...autoTags(r, rules)];
