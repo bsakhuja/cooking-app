@@ -21,6 +21,7 @@ import { draftFromHash } from './core/recipe-page';
 import { byWeight, convertText, usesUsUnits } from './core/units';
 import { UnitSelect, useUnits } from './UnitSelect';
 import { forgetThumb, Icon, Thumb, type IconName } from './ui';
+import { Loading } from './Loading';
 
 const TABS = ['Library', 'Week', 'Groceries', 'History', 'Settings'] as const;
 const TAB_NAME: Record<(typeof TABS)[number], IconName> = { Library: 'Recipes', Week: 'Week', Groceries: 'Groceries', History: 'History', Settings: 'Settings' };
@@ -153,7 +154,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       </header>}
       {msg && <p className="msg">{msg}</p>}
       {st.error && <p className="msg">{st.error}</p>}
-      {st.loading && <p>Loading recipes…</p>}
+      {st.loading && !st.error && <Loading />}
       {!st.loading && view === 'Week' && <WeekView st={st} onOpen={setOpen} />}
       {!st.loading && view === 'Groceries' && <Groceries st={st} store={api?.grocery} />}
       {!st.loading && view === 'History' && <HistoryView st={st} onOpen={setOpen} />}
