@@ -118,10 +118,12 @@ export function Groceries({ st, store = localGrocery }: { st: Store; store?: Gro
           ))}</ul>
         </details>
       ) : <p>No approved dinners this week. Approve a week on the Week tab and the list fills in.</p>}
+      <div className="aisles">
       {AISLES.map((aisle) => {
         const here = items.filter((i) => !i.staple && i.aisle === aisle);
-        return here.length ? <div key={aisle}><h2>{aisle}</h2><ul>{here.map(row)}</ul></div> : null;
+        return here.length ? <div key={aisle} className="aisle"><h2>{aisle}</h2><ul>{here.map(row)}</ul></div> : null;
       })}
+      <div className="aisle">
       <h2>Added by hand</h2>
       <ul>
         {added.map((m) => (
@@ -131,7 +133,9 @@ export function Groceries({ st, store = localGrocery }: { st: Store; store?: Gro
           </li>
         ))}
       </ul>
-      <form onSubmit={add}><input name="item" placeholder="Add an item" /> <button>Add</button></form>
+      <form className="actions" onSubmit={add}><input name="item" placeholder="Add an item" /> <button className="primary">Add</button></form>
+      </div>
+      </div>
       {!!hidden.length && <details><summary>Pantry staples, hidden ({hidden.length})</summary><ul>{hidden.map(row)}</ul></details>}
     </section>
   );

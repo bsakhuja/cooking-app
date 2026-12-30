@@ -28,7 +28,7 @@ export function Connect({ addToken, revokeTokens }: { addToken: (hash: string) =
         <li>In Claude, add a custom connector with the URL <code>{location.origin}/api/mcp</code></li>
         <li>For sign-in choose API key, sent as a Bearer token, and paste the token.</li>
       </ol>
-      <button type="button" onClick={create}>Create token</button>
+      <button type="button" className="primary" onClick={create}>Create token</button>
       {token && <>
         <input readOnly value={token} onFocus={(e) => e.target.select()} />
         <button type="button" onClick={() => navigator.clipboard.writeText(token).then(() => setMsg('Copied.'))}>Copy</button>

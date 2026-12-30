@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { addDays, draftWeek, EMPTY_WEEK, swapSlot, weekDates, weekStart, type PlanInput } from './core/planner';
 import type { Recipe } from './core/types';
 import { today, type Store } from './store';
+import { Thumb } from './ui';
 
 const label = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -33,31 +34,34 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
   return (
     <section className="week">
       <div className="weeknav">
-        <button onClick={() => setStart(addDays(start, -7))}>‹</button>
+        <button aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}>‹</button>
         <b>Week of {label(start)}</b>
-        <button onClick={() => setStart(addDays(start, 7))}>›</button>
+        <button aria-label="Next week" onClick={() => setStart(addDays(start, 7))}>›</button>
       </div>
       <input key={start} className="guests" placeholder="Guests this week" defaultValue={week.guests}
         onBlur={(e) => e.target.value !== week.guests && st.saveWeek(start, { ...week, guests: e.target.value })} />
       {week.draft && <p className="msg">Draft. Nothing changes until you approve it.</p>}
-      <ul>
+      <ul className="days">
         {dates.map((date) => {
           const here = slots.filter((s) => s.date === date);
           const out = week.dinnersOut.includes(date);
           const leftovers = !here.length && !out ? last : undefined;
           return (
             <li key={date}>
-              <small>{label(date)}</small>
+              <small className="date">{label(date)}</small>
               {here.map((s) => {
                 const r = byId.get(s.recipeId);
                 if (r) last = r.title;
                 return (
                   <div key={s.recipeId} className="slot">
-                    <span onClick={() => r && onOpen(r)}><b>{r?.title ?? 'Missing recipe'}</b>{s.reason && <small> {s.reason}</small>}</span>
-                    {week.draft && <>
+                    <button className="dish" onClick={() => r && onOpen(r)}>
+                      <Thumb store={st.photos} id={s.recipeId} title={r?.title ?? '?'} count={r?.photoCount} />
+                      <span><b>{r?.title ?? 'Missing recipe'}</b>{s.reason && <small>{s.reason}</small>}</span>
+                    </button>
+                    {week.draft && <div className="slot-actions">
                       <button onClick={() => st.saveWeek(start, { ...week, draft: swapSlot(input, week.draft!, date) })}>Swap</button>
                       <button onClick={() => never(date, s.recipeId)}>Not a dinner</button>
-                    </>}
+                    </div>}
                   </div>
                 );
               })}
@@ -70,10 +74,10 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
       </ul>
       <div className="actions">
         {week.draft ? <>
-          <button onClick={() => st.approveWeek(start)}>Approve week</button>
+          <button className="primary grow" onClick={() => st.approveWeek(start)}>Approve week</button>
           <button onClick={() => st.saveWeek(start, { ...week, draft: draftWeek(input) })}>Redraft</button>
           <button onClick={() => st.saveWeek(start, { ...week, draft: null })}>Discard</button>
-        </> : <button onClick={() => st.saveWeek(start, { ...week, draft: draftWeek(input) })}>{approved.length ? 'Draft again' : 'Draft this week'}</button>}
+        </> : <button className="primary grow" onClick={() => st.saveWeek(start, { ...week, draft: draftWeek(input) })}>{approved.length ? 'Draft again' : 'Draft this week'}</button>}
       </div>
     </section>
   );
