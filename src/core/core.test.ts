@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cookSteps } from './cook.js';
 import { parseCrouton } from './crouton';
-import { groupByStatus, recipeStatus } from './status.js';
+import { groupByStatus, recipeStatus, stars } from './status.js';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './sample';
 
 describe('status', () => {
@@ -47,6 +47,13 @@ describe('crouton import', () => {
     const unmarked = [{ ...again.updates[0], markedCooked: false }];
     expect(parseCrouton(rated, unmarked).updates).toEqual([]);
   });
+  it('leaves an edited recipe alone on re-import, and does not bring its skipped twin back', () => {
+    const file = [sample[0], { ...sample[0], uuid: 'c' }];
+    const [kept] = parseCrouton(file).recipes;
+    const edited = { ...kept, title: 'My pasta', ingredients: [{ name: 'Penne' }] };
+    for (const again of [file, [...file].reverse()])
+      expect(parseCrouton(again, [edited])).toMatchObject({ recipes: [], updates: [], duplicates: 2 });
+  });
   it('handles ranges, units, sections, ratings and drops photos', () => {
     const [r] = parseCrouton({
       name: 'Salad', rating: 0, images: ['AAAA'],
@@ -61,5 +68,15 @@ describe('crouton import', () => {
     expect(cookSteps(r.steps)).toEqual([{ text: 'Whisk.', section: 'Make it' }]);
     expect(r.rating).toBeUndefined();
     expect(JSON.stringify(r)).not.toContain('AAAA');
+  });
+});
+
+describe('stars', () => {
+  const r = { id: 'x', title: 'X', sourceType: 'other' as const, ingredients: [], steps: [], tags: [], rating: 2 };
+  const entry = (ratings: Record<string, number>) => ({ id: 'e', recipeId: 'x', date: '2026-01-01', ratings });
+  it('averages history ratings, else keeps the recipe rating', () => {
+    expect(stars(r, [])).toBe(2);
+    expect(stars(r, [entry({})])).toBe(2);
+    expect(stars(r, [entry({ a: 5, b: 4 }), entry({ a: 4 })])).toBe(4.3);
   });
 });

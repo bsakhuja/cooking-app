@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { recipeFromDraft } from '../src/core/draft.js';
 import { addDays, carryOver, DEFAULT_SETTINGS, isDinner, weekDates, weekStart, type Settings } from '../src/core/planner.js';
-import { recipeStatus } from '../src/core/status.js';
+import { recipeStatus, stars } from '../src/core/status.js';
 import { allTags } from '../src/core/tags.js';
 import type { CookLogEntry, PlanSlot, Recipe } from '../src/core/types.js';
 import { fromLog, fromRecipe, fromWeek, toLog, toRecipe, toSlot, toWeek } from '../src/data/rows.js';
@@ -37,7 +37,7 @@ const summary = (r: Recipe, log: CookLogEntry[], plan: PlanSlot[]) => {
   const cooks = log.filter((e) => e.recipeId === r.id);
   return {
     id: r.id, title: r.title, status: recipeStatus(r, log, plan), tags: allTags(r), source: r.sourceType,
-    rating: r.rating, minutes: r.totalMinutes, lastCooked: cooks.map((e) => e.date).sort().at(-1),
+    rating: stars(r, log), minutes: r.totalMinutes, lastCooked: cooks.map((e) => e.date).sort().at(-1),
   };
 };
 

@@ -2,7 +2,7 @@
  * Rule-based weekly planner. It needs no AI service: it drafts a week from the library, the cook log and the
  * household settings. An AI planner can later produce the same DraftSlot[] and reuse draft/approve unchanged.
  */
-import { recipeStatus } from './status.js';
+import { recipeStatus, stars as starsFor } from './status.js';
 import { allTags } from './tags.js';
 import type { CookLogEntry, PlanSlot, Recipe } from './types.js';
 
@@ -75,11 +75,6 @@ function proteinOf(r: Recipe, s: Settings): string | undefined {
   return named.find((p) => hasWord(r.title.toLowerCase(), p)) ?? named.find((p) => hasWord(text(r), p));
 }
 
-function rating(r: Recipe, log: CookLogEntry[]): number | undefined {
-  const scores = log.filter((e) => e.recipeId === r.id).flatMap((e) => Object.values(e.ratings));
-  return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : r.rating;
-}
-
 export interface PlanInput {
   start: string;
   recipes: Recipe[];
@@ -102,7 +97,7 @@ function candidates(input: PlanInput, taken: Set<string>): Candidate[] {
     .filter((r) => !taken.has(r.id) && !recent.has(r.id) && isDinner(r, settings))
     .flatMap((r) => {
       const isNew = recipeStatus(r, log, plan) !== 'cooked';
-      const stars = rating(r, log);
+      const stars = starsFor(r, log);
       if (!isNew && stars !== undefined && stars < 3) return [];
       const protein = proteinOf(r, settings);
       const inSeason = allTags(r).some((t) => t.toLowerCase() === now);
@@ -110,7 +105,7 @@ function candidates(input: PlanInput, taken: Set<string>): Candidate[] {
       const score = (protein ? 3 : 0) + (inSeason ? 2 : 0) + (stars ?? 0) +
         (r.sourceType === 'nyt' ? 1 : r.sourceType === 'saved' ? 0.5 : 0) + random() * 4;
       const reason = [
-        isNew ? 'New to you' : stars ? `Made before, rated ${Math.round(stars * 10) / 10}` : 'Made before',
+        isNew ? 'New to you' : stars ? `Made before, rated ${stars}` : 'Made before',
         protein, inSeason ? `good in ${now}` : undefined,
       ].filter(Boolean).join(' · ');
       return [{ recipe: r, isNew, protein, score, reason }];

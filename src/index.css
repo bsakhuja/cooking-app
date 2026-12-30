@@ -118,17 +118,35 @@ legend{font-weight:700;padding:0 6px}
 .groceries .checked span{text-decoration:line-through;color:var(--mut)}
 .aisle .actions{margin-top:8px}.aisle .actions input{background:#fff}
 
+/* cooking history and ratings */
+.sheet.rate{align-items:flex-end}
+.sheet.rate>div{max-height:100%;border-radius:22px 22px 0 0}
+.stars{display:flex;align-items:center;flex-wrap:wrap;border:0;margin:0 0 12px;padding:0}
+.stars legend{padding:0}
+.stars button{background:none;padding:0;min-width:44px;font-size:1.8rem;color:var(--line)}
+.stars button.on{color:#e8a600}
+.history li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.history li>div{flex:1;min-width:0}
+.history li small{display:block}
+.history .link{display:block;background:none;border-radius:8px;padding:0;min-height:0;text-align:left;font-family:var(--display)}
+.history .remove{background:none;color:var(--mut);font-size:.8rem;padding:4px 8px}
+.history-page{max-width:640px;margin:0 auto}
+
 /* settings, add recipe, sign-in */
 .settings{display:flex;flex-direction:column;gap:14px}
 .settings label{display:flex;flex-direction:column;gap:4px;font-weight:600}
 .settings input,.settings textarea{font-weight:400}
 .settings>button{align-self:flex-start}
 .settings h2{margin:0}
+.tagfield{display:flex;flex-direction:column;gap:6px}.tagfield>label{display:block}
+.tagfield .pills{margin:0}.tagfield .pills li{display:flex;align-items:center;background:var(--soft);border-radius:999px;padding-left:12px}
+.tagfield .pills span{padding:0;background:none}.tagfield .pills button{background:none;min-height:36px;padding:0 12px}
 main>.settings{max-width:640px;margin:0 auto 16px;border:1px solid var(--line);border-radius:22px;padding:20px}
 .signin{display:flex;flex-direction:column;gap:12px;max-width:360px;margin:15vh auto;padding:0 16px}
 .signin h1{color:var(--acc)}
 
 @media (min-width:860px){
+  .sheet.rate{align-items:center}.sheet.rate>div{border-radius:22px}
   main{max-width:none;margin:0 0 0 220px;padding:28px 36px 48px}
   .tabs{right:auto;top:0;width:220px;flex-direction:column;justify-content:flex-start;gap:4px;border:0;background:var(--soft);padding:24px 14px}
   .tabs button{flex:0 0 auto;flex-direction:row;gap:12px;justify-content:flex-start;min-height:44px;padding:0 12px;font-size:1rem;color:var(--ink)}

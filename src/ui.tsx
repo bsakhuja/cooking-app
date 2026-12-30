@@ -4,6 +4,7 @@ import { shrinkBlob, type PhotoStore } from './data/photos';
 const ICONS = {
   Recipes: 'M4 5h16v14H4z M12 5v14',
   Week: 'M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5',
+  History: 'M12 4a8 8 0 100 16 8 8 0 000-16z M12 8v4l3 2',
   Groceries: 'M5 8h14l-1.5 12h-11z M9 8a3 4 0 016 0',
   Settings: 'M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M5.6 18.4l2.1-2.1 M16.3 7.7l2.1-2.1',
 };

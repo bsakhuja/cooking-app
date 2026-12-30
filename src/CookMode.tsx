@@ -15,7 +15,7 @@ export function IngredientList({ items, factor = 1 }: { items: Ingredient[]; fac
 
 interface Running { id: number; label: string; endsAt: number }
 
-export function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
+export function CookMode({ recipe, onClose, onDone }: { recipe: Recipe; onClose: () => void; onDone: () => void }) {
   const [step, setStep] = useState(0);
   const [factor, setFactor] = useState(1);
   const [timers, setTimers] = useState<Running[]>([]);
@@ -110,7 +110,9 @@ export function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => v
       </div>
       <div className="nav">
         <button disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
-        <button className="next" disabled={step >= total - 1} onClick={() => setStep(step + 1)}>Next</button>
+        {step >= total - 1
+          ? <button className="next" onClick={onDone}>Done cooking</button>
+          : <button className="next" onClick={() => setStep(step + 1)}>Next</button>}
       </div>
     </div>
   );

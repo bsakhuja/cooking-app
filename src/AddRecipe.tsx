@@ -1,23 +1,27 @@
 import { useState, type FormEvent } from 'react';
-import { EMPTY_DRAFT, recipeFromDraft, type Draft } from './core/draft';
+import { draftFromRecipe, editRecipe, EMPTY_DRAFT, recipeFromDraft, type Draft } from './core/draft';
 import { bookmarklet } from './core/recipe-page';
+import { addTags, TagField } from './Tags';
 import type { Recipe } from './core/types';
 
 interface Props {
   initial: Draft | null; // from the "Save recipe" bookmark
+  editing?: Recipe; // change this recipe instead of adding one
   existing: Recipe[];
   importUrl?: (url: string) => Promise<Draft>;
   onSave: (recipe: Recipe) => Promise<void>;
   onClose: () => void;
 }
 
-/** Import from a link or type it in; either way the person reviews the text before it is saved. */
-export function AddRecipe({ initial, existing, importUrl, onSave, onClose }: Props) {
-  const [d, setD] = useState<Draft>(initial ?? EMPTY_DRAFT);
+/** Add a recipe (from a link or typed in) or edit one; the person always reviews the text before it is saved. */
+export function AddRecipe({ initial, editing, existing, importUrl, onSave, onClose }: Props) {
+  const [d, setD] = useState<Draft>(() => (editing ? draftFromRecipe(editing) : initial ?? EMPTY_DRAFT));
+  const [typedTag, setTypedTag] = useState('');
   const [link, setLink] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const twin = d.sourceUrl && existing.find((r) => r.sourceUrl === d.sourceUrl);
+  const knownTags = [...new Set(existing.flatMap((r) => r.tags))].sort();
+  const twin = d.sourceUrl && existing.find((r) => r.id !== editing?.id && r.sourceUrl === d.sourceUrl);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -32,7 +36,8 @@ export function AddRecipe({ initial, existing, importUrl, onSave, onClose }: Pro
   };
   const save = (e: FormEvent) => {
     e.preventDefault();
-    run(() => onSave(recipeFromDraft(d)));
+    const done = { ...d, tags: addTags(d.tags, typedTag, knownTags) };
+    run(() => onSave(editing ? editRecipe(editing, done) : recipeFromDraft(done)));
   };
 
   const field = (name: keyof Draft, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -45,8 +50,8 @@ export function AddRecipe({ initial, existing, importUrl, onSave, onClose }: Pro
   return (
     <aside className="sheet">
       <div className="settings">
-        <h3>Add a recipe</h3>
-        {importUrl && <>
+        <h3>{editing ? 'Edit recipe' : 'Add a recipe'}</h3>
+        {importUrl && !editing && <>
           <form className="actions" onSubmit={fetchLink}>
             <input type="url" required placeholder="Paste a recipe link" value={link} onChange={(e) => setLink(e.target.value)} />
             <button disabled={busy}>Import</button>
@@ -61,15 +66,16 @@ export function AddRecipe({ initial, existing, importUrl, onSave, onClose }: Pro
           {field('title', 'Title', { required: true })}
           {area('ingredients', 'Ingredients, one per line (start a section with ##)', 8)}
           {area('steps', 'Steps, one per line', 8)}
-          {field('servings', 'Servings', { type: 'number', min: 1, step: 'any' })}
-          {field('totalMinutes', 'Total minutes', { type: 'number', min: 1, step: 'any' })}
-          {field('tags', 'Tags, separated by commas')}
-          {field('sourceUrl', 'Source link', { type: 'url' })}
+          {field('servings', 'Servings', { type: 'number', min: 0, step: 'any' })}
+          {field('totalMinutes', 'Total minutes', { type: 'number', min: 0, step: 'any' })}
+          <TagField value={d.tags} typed={typedTag} known={knownTags} onTyped={setTypedTag} onChange={(tags) => setD((p) => ({ ...p, tags }))} />
+          <small>Protein, cuisine, season and course are also tagged automatically. A tag you add replaces the automatic one of that kind.</small>
+          {field('sourceUrl', 'Source link', { type: editing?.sourceUrl && !/^https?:\/\/\S+$/i.test(editing.sourceUrl) ? 'text' : 'url' })}
           {area('notes', 'Notes', 3)}
           {twin && <p className="msg">You already have “{twin.title}” from this link.</p>}
           {msg && <p className="msg">{msg}</p>}
           <div className="actions">
-            <button className="primary grow" disabled={busy || !d.title.trim()}>Save recipe</button>
+            <button className="primary grow" disabled={busy || !d.title.trim()}>{editing ? 'Save changes' : 'Save recipe'}</button>
             <button type="button" onClick={onClose}>Cancel</button>
           </div>
         </form>

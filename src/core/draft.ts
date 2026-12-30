@@ -52,3 +52,51 @@ export function recipeFromDraft(d: Draft, id: string = crypto.randomUUID()): Rec
     notes: d.notes.trim() || undefined,
   };
 }
+
+// The form holds one item per line, so line breaks inside one item show as spaces.
+const oneLine = (s: string) => s.replace(/\s*\n\s*/g, ' ').trim();
+const ingredientLine = (i: Ingredient) => oneLine(i.section ? SECTION + i.name : [i.quantity, i.name].filter(Boolean).join(' '));
+
+export function draftFromRecipe(r: Recipe): Draft {
+  return {
+    title: r.title,
+    sourceUrl: r.sourceUrl ?? '',
+    sourceName: r.sourceName ?? '',
+    servings: String(r.servings ?? ''),
+    totalMinutes: String(r.totalMinutes ?? ''),
+    tags: r.tags.join(', '),
+    ingredients: r.ingredients.map(ingredientLine).join('\n'),
+    steps: r.steps.map(oneLine).join('\n'),
+    notes: r.notes ?? '',
+  };
+}
+
+/**
+ * The recipe with the form's changes. A field or line that was not touched keeps its stored value, because
+ * turning text back into a recipe can lose detail (an unusual unit, a line break inside a step).
+ * Ratings, cooked mark and photos are not in the form, so they carry over.
+ */
+export function editRecipe(original: Recipe, d: Draft): Recipe {
+  const before = draftFromRecipe(original);
+  const next = recipeFromDraft(d, original.id);
+  const kept = <K extends keyof Draft & keyof Recipe>(k: K) => (d[k] === before[k] ? original[k] : next[k]);
+  const keptLines = <T>(k: 'ingredients' | 'steps', items: T[], show: (item: T) => string, read: (line: string) => T) => {
+    if (d[k] === before[k]) return items;
+    const stored = new Map(items.map((item) => [show(item), item]));
+    return lines(d[k]).map((line) => stored.get(line) ?? read(line));
+  };
+  const sameSource = d.sourceUrl === before.sourceUrl && d.sourceName === before.sourceName;
+  return {
+    ...original,
+    title: next.title,
+    sourceUrl: kept('sourceUrl'),
+    sourceName: kept('sourceName'),
+    sourceType: sameSource ? original.sourceType : next.sourceType,
+    ingredients: keptLines('ingredients', original.ingredients, ingredientLine, splitIngredient),
+    steps: keptLines('steps', original.steps, oneLine, (line) => line),
+    tags: kept('tags'),
+    servings: kept('servings'),
+    totalMinutes: kept('totalMinutes'),
+    notes: kept('notes'),
+  };
+}
