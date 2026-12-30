@@ -88,6 +88,18 @@ legend{font-weight:700;padding:0 6px}
 .cook .nav button{flex:1;min-height:60px;background:var(--soft);color:var(--ink)}
 .cook .nav .next{flex:2;background:var(--hi);font-weight:700}
 
+.step-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.step-head select{max-width:100%;min-height:36px;padding:4px 12px;font-size:.85rem}
+.cook .needed{background:var(--soft);border-radius:18px;padding:8px 16px;margin:0 0 16px}
+.cook .needed h4{margin:4px 0 0;font-size:1rem}
+.cook .needed li:last-child{border-bottom:0}
+.cook .needed li b{flex-basis:96px}
+.starts button.other{background:var(--soft)}
+.custom-timer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;font-weight:700}
+.custom-timer input{width:6.5em;border-radius:14px}
+.custom-timer button{background:var(--hi)}
+.cook .timers li{flex-wrap:wrap}
+
 /* week and groceries */
 .weeknav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
 .weeknav b{font:800 1.5rem var(--display);text-align:center}
@@ -139,7 +151,7 @@ main>.settings{max-width:640px;margin:0 auto 16px;border:1px solid var(--line);b
   .sheet>div{max-width:640px;max-height:100%;border-radius:22px;padding:24px}
   .sheet>div.recipe{max-width:1040px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px;align-content:start}
   .recipe .close{grid-column:1/-1;justify-self:end}
-  .recipe-text>h4:first-child{margin-top:0}
+  .recipe-text>.step-head:first-child h4{margin-top:0}
   .cook{padding:24px 32px 0}
   .cook>.body{flex-direction:row}
   .cook .panel{flex:1;padding:36px 44px}
