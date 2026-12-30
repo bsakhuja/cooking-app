@@ -177,3 +177,56 @@ describe('household members', () => {
     expect((await db.query(`select user_id from household_members where is_owner`)).rows).toEqual([{ user_id: A }]);
   });
 });
+
+describe('household migration with someone added by hand', () => {
+  const file = (name: string) => readFileSync(new URL(`./migrations/${name}`, import.meta.url), 'utf8');
+  const sql = file('0006_household_members.sql');
+  // The setup statement given to add a second person from the SQL editor.
+  const byHand = `insert into household_invites
+    select household_id, 'b@example.com', 'Person B' from household_members
+    where user_id = (select id from auth.users where email = 'a@example.com')
+    on conflict do nothing`;
+
+  async function older() {
+    const old = new PGlite();
+    await old.exec(`
+      create role anon; create role authenticated;
+      create schema auth;
+      create table auth.users (id uuid primary key, email text, created_at timestamptz not null);
+      create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+      create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('email', current_setting('test.email', true)) $$;
+      grant usage on schema auth, public to anon, authenticated;
+      create schema storage;
+      create table storage.buckets (id text primary key, name text, public boolean);
+      create table storage.objects (bucket_id text, name text);
+      create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
+      insert into auth.users values ('${A}', 'a@example.com', '2026-01-01'), ('${B}', 'b@example.com', '2026-03-01');
+    `);
+    for (const name of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql'])
+      await old.exec(file(name));
+    await old.exec(`set test.uid = '${A}'; select create_household('Home', 'Person A');
+      insert into access_tokens (token_hash, household_id, created_at) select repeat('a', 64), id, '2026-02-01' from households;`);
+    return old;
+  }
+  const join = (old: PGlite) => old.exec(`set test.uid = '${B}'; set test.email = 'b@example.com'; select accept_invite();`);
+  const state = async (old: PGlite) => ({
+    members: (await old.query(`select person_name, is_owner from household_members order by person_name`)).rows,
+    invites: (await old.query(`select email from household_invites`)).rows,
+    tokens: (await old.query(`select created_by from access_tokens`)).rows,
+  });
+  const done = {
+    members: [{ person_name: 'Person A', is_owner: true }, { person_name: 'Person B', is_owner: false }],
+    invites: [],
+    tokens: [{ created_by: A }],
+  };
+
+  it.each([
+    ['added and joined before the migration', [byHand, 'join', sql, byHand, sql]],
+    ['invited before the migration, joins after', [byHand, sql, byHand, 'join', byHand]],
+    ['added after the migration', [sql, byHand, byHand, 'join', sql, byHand]],
+  ])('works when %s', async (_name, steps) => {
+    const old = await older();
+    for (const step of steps) await (step === 'join' ? join(old) : old.exec(step));
+    expect(await state(old)).toEqual(done);
+  });
+});

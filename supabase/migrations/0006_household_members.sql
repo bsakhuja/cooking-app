@@ -47,6 +47,10 @@ language plpgsql security definer set search_path = public as $$
 begin
   new.person_name := btrim(new.person_name);
   if new.person_name = '' then raise exception 'Enter a name.'; end if;
+  -- Already a member: nothing to invite, so setup SQL can be run again.
+  if exists (select 1 from household_members m join auth.users u on u.id = m.user_id
+             where m.household_id = new.household_id and lower(u.email) = new.email)
+  then return null; end if;
   if exists (select 1 from household_members where household_id = new.household_id and lower(person_name) = lower(new.person_name))
      or exists (select 1 from household_invites where household_id = new.household_id and lower(person_name) = lower(new.person_name) and email <> new.email)
   then raise exception 'Someone in the household already has that name.'; end if;
@@ -57,10 +61,12 @@ create trigger invite_name before insert on household_invites for each row execu
 
 -- Claude connection tokens now remember who made them, so they end when that person leaves.
 alter table access_tokens add column if not exists created_by uuid;
--- A token made before this, in a one-person household, can only be that person's.
+-- A token made before anyone else in the household had an account can only be the owner's.
 update access_tokens t set created_by = m.user_id from household_members m
-where t.created_by is null and m.household_id = t.household_id
-  and (select count(*) from household_members x where x.household_id = t.household_id) = 1;
+where t.created_by is null and m.household_id = t.household_id and m.is_owner
+  and not exists (
+    select 1 from household_members x join auth.users u on u.id = x.user_id
+    where x.household_id = t.household_id and x.user_id <> m.user_id and u.created_at <= t.created_at);
 alter table access_tokens alter column created_by set default auth.uid();
 drop policy if exists member_all on access_tokens;
 drop policy if exists member_read on access_tokens;
