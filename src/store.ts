@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { parseCrouton, type ImportResult } from './core/crouton';
 import { approve, DEFAULT_SETTINGS, type Settings, type Week } from './core/planner';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './core/sample';
@@ -35,12 +35,14 @@ export function useStore(remote?: Remote, people?: string[]) {
     idbPut('state', 'v1', s).catch(() => setError('Browser storage failed; changes will not be kept.'));
   }, [s, remote, loading]);
 
+  const setPeople = useCallback((people: string[]) => setS((p) => ({ ...p, people })), []);
   const save = (op?: Promise<void>) => op?.catch((e: Error) => setError(`Not saved, reload and retry: ${e.message}`));
 
   return {
     ...s,
     error,
     loading,
+    setPeople,
     local: !remote,
     async importCrouton(json: unknown): Promise<ImportResult> {
       const res = parseCrouton(json, s.recipes);

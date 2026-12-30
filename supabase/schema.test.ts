@@ -19,7 +19,7 @@ beforeAll(async () => {
   await db.exec(`
     create role anon; create role authenticated;
     create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, email text, created_at timestamptz not null default now());
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('email', current_setting('test.email', true)) $$;
     grant usage on schema auth, public to anon, authenticated;
@@ -30,9 +30,9 @@ beforeAll(async () => {
     create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
     grant usage on schema storage to authenticated;
     grant select, insert, update, delete on storage.objects to authenticated;
-    insert into auth.users values ('${A}'), ('${B}'), ('${C}');
+    insert into auth.users (id, email) values ('${A}', 'a@example.com'), ('${B}', 'b@example.com'), ('${C}', 'c@example.com');
   `);
-  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql'])
+  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql', '0006_household_members.sql'])
     await db.exec(readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
   await as(A, 'a@example.com');
   home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
@@ -107,5 +107,73 @@ describe('grocery check-offs', () => {
     await as(C, 'c@example.com');
     expect(await count('grocery_items')).toBe(0);
     await expect(db.exec(tick)).rejects.toThrow(/row-level security/);
+  });
+});
+
+describe('household members', () => {
+  const sql = readFileSync(new URL('./migrations/0006_household_members.sql', import.meta.url), 'utf8');
+  const token = 'cook_' + 'e'.repeat(64);
+  const hash = `encode(sha256(convert_to('${token}','UTF8')),'hex')`;
+  const withToken = () => db.exec(`reset role; set test.uid = ''; set request.headers = '{"x-household-token":"${token}"}'; set role anon;`);
+  const invite = (email: string, name: string) =>
+    db.exec(`insert into household_invites values ('${home}', '${email}', '${name}')`);
+
+  it('lets only the owner invite, with a name nobody else has', async () => {
+    await as(B, 'b@example.com');
+    await expect(invite('c@example.com', 'Person C')).rejects.toThrow(/row-level security/);
+    await expect(db.exec(`insert into household_members values ('${home}', '${C}', 'Me')`)).rejects.toThrow(/permission denied|row-level security/);
+    await as(C, 'c@example.com');
+    await expect(invite('c@example.com', 'Person C')).rejects.toThrow(/row-level security/);
+    await as(A, 'a@example.com');
+    await expect(invite('c@example.com', ' person a ')).rejects.toThrow(/already has that name/);
+  });
+
+  it('stops members removing others, and keeps the owner', async () => {
+    await as(B, 'b@example.com');
+    await expect(db.query(`select remove_member('${A}')`)).rejects.toThrow(/owner cannot be removed/);
+    await as(C, 'c@example.com');
+    await expect(db.query(`select remove_member('${B}')`)).rejects.toThrow(/not in your household/);
+    await as(A, 'a@example.com');
+    await expect(db.query(`select remove_member('${A}')`)).rejects.toThrow(/owner cannot be removed/);
+  });
+
+  it('cannot be used to plant a token in someone else\'s name', async () => {
+    await as(B, 'b@example.com');
+    await expect(db.exec(`insert into access_tokens (token_hash, household_id, created_by) values (${hash}, '${home}', '${A}')`)).rejects.toThrow(/row-level security/);
+  });
+
+  it('cuts off a removed member and their token at once, keeping history', async () => {
+    await as(B, 'b@example.com');
+    await db.exec(`insert into access_tokens (token_hash, household_id) values (${hash}, '${home}')`);
+    await db.exec(`insert into cook_log (household_id, recipe_id, date, ratings) values ('${home}', 'r1', '2027-01-01', '{"Person B":5}')`);
+    await withToken();
+    expect(await count('households')).toBe(1);
+    await as(A, 'a@example.com');
+    const before = await count('cook_log');
+    await db.query(`select remove_member('${B}')`);
+    expect(await count('cook_log')).toBe(before);
+    await withToken();
+    expect(await count('households')).toBe(0);
+    await as(B, 'b@example.com');
+    for (const t of ['households', 'recipes', 'cook_log', 'household_members', 'storage.objects']) expect(await count(t)).toBe(0);
+    expect((await db.query<{ id: string | null }>(`select accept_invite() id`)).rows[0].id).toBeNull();
+  });
+
+  it('lets a re-invited person join and then leave', async () => {
+    await as(A, 'a@example.com');
+    await invite('b@example.com', 'Person B');
+    await as(B, 'b@example.com');
+    await db.query(`select accept_invite()`);
+    expect(await count('household_members')).toBe(2);
+    await db.query(`select remove_member('${B}')`);
+    expect(await count('recipes')).toBe(0);
+  });
+
+  it('can be run again, and gives an older household its first account as owner', async () => {
+    await db.exec(`reset role; update household_members set is_owner = false;`);
+    await db.exec(sql);
+    await db.exec(sql);
+    await as(A, 'a@example.com');
+    expect((await db.query(`select user_id from household_members where is_owner`)).rows).toEqual([{ user_id: A }]);
   });
 });

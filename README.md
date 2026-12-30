@@ -16,8 +16,10 @@ the automatic ones of the same kind.
 2. Authentication > URL Configuration: set the Site URL to where the app is hosted.
 3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), locally or in Vercel.
 
-The first person to sign in creates the household. To add a second person, insert their lowercase email into
-`household_invites`; they join when they first sign in. Cook-mode timers do not yet alert with sound.
+The first person to sign in creates the household and owns it. The owner adds people under Settings, Household, by
+name and email; they join when they sign in with that address (no invite email is sent, and new sign-ups must be
+allowed in Supabase). The owner can remove people and others can leave; the owner cannot be removed. Run
+`supabase/migrations/0006_household_members.sql` for this. Cook-mode timers do not yet alert with sound.
 
 ## Adding recipes
 "Add recipe" takes typed text or a link. Links are fetched by `api/import.ts` for signed-in users and read from the
