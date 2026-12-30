@@ -54,6 +54,10 @@ export function useStore(remote?: Remote, people?: string[]) {
       await remote?.addRecipes([recipe]);
       setS((p) => ({ ...p, recipes: [...p.recipes, recipe] }));
     },
+    async updateRecipe(recipe: Recipe) {
+      await remote?.updateRecipe(recipe);
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === recipe.id ? recipe : r)) }));
+    },
     clearSamples: () => {
       const ids = new Set(SAMPLE_RECIPES.map((r) => r.id));
       setS((p) => ({

@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type Settings, type Week } from '../core/planner';
 import type { Draft } from '../core/draft';
 import type { CookLogEntry, PlanSlot, Recipe } from '../core/types';
 import { remoteGrocery } from './grocery';
-import { toLog, toRecipe, toSlot, toWeek, fromLog, fromRecipe, fromWeek } from './rows';
+import { toLog, toRecipe, toSlot, toWeek, fromLog, fromRecipe, fromEdit, fromWeek } from './rows';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -58,6 +58,10 @@ export function remote(db: SupabaseClient, household: string) {
     async addRecipes(list: Recipe[]) {
       for (let i = 0; i < list.length; i += 200)
         check(await db.from('recipes').upsert(list.slice(i, i + 200).map((r) => fromRecipe(r, household))));
+    },
+    async updateRecipe(r: Recipe) {
+      const rows = check(await db.from('recipes').update(fromEdit(r)).eq('household_id', household).eq('id', r.id).select('id'));
+      if (!rows?.length) throw new Error('That recipe is no longer in your library.');
     },
     async importUrl(url: string): Promise<Draft> {
       const token = (await db.auth.getSession()).data.session?.access_token;

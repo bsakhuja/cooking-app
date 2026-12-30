@@ -35,6 +35,8 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   useEffect(() => {
     if (bookmarked) history.replaceState(null, '', location.pathname);
   }, []);
+  const [editing, setEditing] = useState<Recipe | null>(null);
+  const closeEdit = (shown: Recipe) => { setEditing(null); setOpen(shown); };
   const closeAdd = () => { setAdding(false); setPrefill(null); };
 
   const tags = useMemo(() => [...new Set(st.recipes.flatMap((r) => r.tags))].sort(), [st.recipes]);
@@ -188,6 +190,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
               <div className="actions">
                 <button className="primary grow" onClick={() => { setCooking(open); setOpen(null); }}>Start cooking</button>
                 <button onClick={() => st.togglePlan(open.id)}>{st.plan.some((p) => p.recipeId === open.id) ? 'Remove from plan' : 'Add to plan'}</button>
+                <button onClick={() => { setEditing(open); setOpen(null); }}>Edit</button>
                 {open.markedCooked
                   ? <button onClick={() => { st.markCooked(open.id, false); setOpen({ ...open, markedCooked: false }); }}>Remove cooked mark</button>
                   : <button onClick={() => { st.markCooked(open.id, true); setOpen({ ...open, markedCooked: true }); }}>Mark cooked (before app)</button>}
@@ -208,6 +211,10 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {adding && !st.loading && <AddRecipe
         initial={prefill} existing={st.recipes} importUrl={api?.importUrl} onClose={closeAdd}
         onSave={async (r) => { await st.addRecipe(r); closeAdd(); setOpen(r); }}
+      />}
+      {editing && <AddRecipe
+        key={editing.id} initial={null} editing={editing} existing={st.recipes} onClose={() => closeEdit(editing)}
+        onSave={async (r) => { await st.updateRecipe(r); closeEdit(r); }}
       />}
       {cooking && <CookMode recipe={cooking} onClose={() => setCooking(null)} />}
     </main>
