@@ -173,6 +173,7 @@ main>.settings{max-width:640px;margin:0 auto 16px;border:1px solid var(--line);b
 main>.settings .settings{padding:0}
 .signin{display:flex;flex-direction:column;gap:12px;max-width:360px;margin:15vh auto;padding:0 16px}
 .signin h1{color:var(--acc)}
+.signin-invite{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:22px;padding:16px}
 
 @media (min-width:860px){
   .sheet.rate{align-items:center}.sheet.rate>div{border-radius:22px}

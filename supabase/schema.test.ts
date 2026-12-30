@@ -18,13 +18,15 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated;
+    alter default privileges in schema public grant all on tables to anon, authenticated;
+    alter default privileges in schema public grant execute on functions to anon, authenticated;
     create schema auth;
     create table auth.users (id uuid primary key, email text, created_at timestamptz not null default now());
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('email', current_setting('test.email', true)) $$;
     grant usage on schema auth, public to anon, authenticated;
     create schema storage;
-    create table storage.buckets (id text primary key, name text, public boolean);
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
     create table storage.objects (bucket_id text, name text);
     alter table storage.objects enable row level security;
     create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
@@ -32,7 +34,7 @@ beforeAll(async () => {
     grant select, insert, update, delete on storage.objects to authenticated;
     insert into auth.users (id, email) values ('${A}', 'a@example.com'), ('${B}', 'b@example.com'), ('${C}', 'c@example.com');
   `);
-  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql', '0006_household_members.sql'])
+  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql', '0006_household_members.sql', '0007_explicit_invites_and_limits.sql'])
     await db.exec(readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
   await as(A, 'a@example.com');
   home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
@@ -54,7 +56,7 @@ describe('row level security', () => {
   });
   it('lets an invited email join and see the data', async () => {
     await as(B, 'B@example.com');
-    await db.query(`select accept_invite()`);
+    await db.query(`select join_household('${home}')`);
     expect(await count('recipes')).toBe(1);
     expect(await count('household_members')).toBe(2);
   });
@@ -93,6 +95,39 @@ describe('row level security', () => {
     expect(await count('recipes')).toBe(0);
     await expect(db.query('select * from grocery_items')).rejects.toThrow(/permission denied/);
     await expect(db.query(`select create_household('x','y')`)).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('other households', () => {
+  it('cannot read or change another household, table by table', async () => {
+    await as(C, 'c@example.com');
+    await db.query(`select create_household('Other', 'Person C')`);
+    for (const table of ['recipes', 'cook_log', 'plan_weeks', 'plan_slots', 'grocery_items', 'household_members', 'household_invites', 'access_tokens', 'households']) {
+      const where = table === 'households' ? `id = '${home}'` : `household_id = '${home}'`;
+      expect((await db.query(`select * from ${table} where ${where}`)).rows).toEqual([]);
+      const deleted = await db.query(`delete from ${table} where ${where}`).catch(() => ({ affectedRows: 0 }));
+      expect(deleted.affectedRows ?? 0).toBe(0);
+    }
+    await db.exec(`reset role; delete from household_members where user_id = '${C}'`);
+  });
+
+  it('cannot pull someone in by inviting their address', async () => {
+    await as(C, 'c@example.com');
+    const other = (await db.query<{ id: string }>(`select create_household('Trap', 'Person C') id`)).rows[0].id;
+    await db.exec(`insert into household_invites values ('${other}', 'd@example.com', 'Person D')`);
+    await as('00000000-0000-0000-0000-00000000000d', 'd@example.com');
+    expect((await db.query<{ id: string | null }>(`select accept_invite() id`)).rows[0].id).toBeNull();
+    expect(await count('household_members')).toBe(0);
+    expect((await db.query(`select * from my_invites()`)).rows).toEqual([{ household_id: other, household_name: 'Trap', invited_by: 'c@example.com' }]);
+    await db.exec(`reset role; delete from households where id = '${other}'`);
+  });
+
+  it('limits the size of what an account can store', async () => {
+    await as(A, 'a@example.com');
+    await expect(db.exec(`insert into recipes (household_id, id, title) values ('${home}', 'big', repeat('x', 1001))`)).rejects.toThrow(/recipe_size/);
+    await expect(db.exec(`insert into recipes (household_id, id, title) select '${home}', 'n' || n, 'X' from generate_series(1, 10001) n`)).rejects.toThrow(/10,000/);
+    await db.exec(`reset role`);
+    expect((await db.query(`select file_size_limit::int size, allowed_mime_types types from storage.buckets`)).rows).toEqual([{ size: 5242880, types: ['image/jpeg'] }]);
   });
 });
 
@@ -156,14 +191,15 @@ describe('household members', () => {
     expect(await count('households')).toBe(0);
     await as(B, 'b@example.com');
     for (const t of ['households', 'recipes', 'cook_log', 'household_members', 'storage.objects']) expect(await count(t)).toBe(0);
-    expect((await db.query<{ id: string | null }>(`select accept_invite() id`)).rows[0].id).toBeNull();
+    expect((await db.query(`select * from my_invites()`)).rows).toEqual([]);
+    await expect(db.query(`select join_household('${home}')`)).rejects.toThrow(/no longer there/);
   });
 
   it('lets a re-invited person join and then leave', async () => {
     await as(A, 'a@example.com');
     await invite('b@example.com', 'Person B');
     await as(B, 'b@example.com');
-    await db.query(`select accept_invite()`);
+    await db.query(`select join_household('${home}')`);
     expect(await count('household_members')).toBe(2);
     await db.query(`select remove_member('${B}')`);
     expect(await count('recipes')).toBe(0);
@@ -197,7 +233,7 @@ describe('household migration with someone added by hand', () => {
       create function auth.jwt() returns jsonb language sql as $$ select jsonb_build_object('email', current_setting('test.email', true)) $$;
       grant usage on schema auth, public to anon, authenticated;
       create schema storage;
-      create table storage.buckets (id text primary key, name text, public boolean);
+      create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
       create table storage.objects (bucket_id text, name text);
       create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
       insert into auth.users values ('${A}', 'a@example.com', '2026-01-01'), ('${B}', 'b@example.com', '2026-03-01');

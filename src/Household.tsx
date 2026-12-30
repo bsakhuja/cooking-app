@@ -69,10 +69,11 @@ export function Household({ api, onPeople }: { api: Remote['household']; onPeopl
         <label>Name<input name="name" maxLength={60} required /></label>
         <label>Email<input name="email" type="email" required /></label>
         <button className="primary" disabled={busy}>Add member</button>
-        <small>No email is sent from here. Ask them to open {location.origin} and sign in with this address. This does not work for someone who has already set up their own household.</small>
+        <small>No email is sent from here. Ask them to open {location.origin} and sign in with this address, then accept the invite. This does not work for someone who has already set up their own household.</small>
       </form>}
       {data && !owner && <small>Only the household owner can add or remove other people.</small>}
       {msg && <p className="msg">{msg}</p>}
+      <button type="button" onClick={() => api.signOut().catch((e: Error) => setMsg(e.message))}>Sign out</button>
     </div>
   );
 }

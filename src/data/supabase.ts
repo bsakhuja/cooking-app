@@ -40,9 +40,18 @@ async function idFor(text: string) {
 export async function loadHousehold(db: SupabaseClient) {
   const mine = async () => check(await db.from('household_members').select('household_id, person_name').order('person_name')) as
     { household_id: string; person_name: string }[];
-  let members = await mine();
-  if (!members.length && check(await db.rpc('accept_invite'))) members = await mine();
+  const members = await mine();
   return members.length ? { id: members[0].household_id, people: members.map((m) => m.person_name) } : null;
+}
+
+export interface Invite { household_id: string; household_name: string; invited_by: string }
+
+/** Households that have invited the signed-in person. Joining one is always their choice. */
+export async function pendingInvites(db: SupabaseClient): Promise<Invite[]> {
+  const res = await db.rpc('my_invites');
+  // Missing until migration 0007 is run; setting up a household still works without it.
+  if (res.error?.code === 'PGRST202') return [];
+  return check(res) as Invite[];
 }
 
 export function remote(db: SupabaseClient, household: string) {
@@ -119,6 +128,11 @@ export function remote(db: SupabaseClient, household: string) {
       check(await db.from('recipes').update({ marked_cooked: cooked }).eq('household_id', household).eq('id', id));
     },
     household: {
+      async signOut() {
+        // This browser only, so signing out here leaves the phone signed in.
+        const { error } = await db.auth.signOut({ scope: 'local' });
+        if (error) throw new Error(error.message);
+      },
       async load() {
         const me = (await db.auth.getSession()).data.session?.user.id;
         const [members, invites] = await Promise.all([
