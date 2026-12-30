@@ -2,7 +2,7 @@
  * Guesses which ingredients a step uses by matching words. It will sometimes miss or over-include,
  * so cook mode always keeps the full list one tap away.
  */
-import { itemName, singular, withoutExtraAmount } from './grocery.js';
+import { itemName, singular, cleanName } from './grocery.js';
 import type { Ingredient } from './types.js';
 
 export interface StepIngredient {
@@ -11,7 +11,10 @@ export interface StepIngredient {
 }
 
 // Last words that say what form something takes, so the word before them also identifies it.
-const FORMS = new Set(['extract', 'powder', 'flake', 'seed', 'juice', 'zest', 'paste', 'sauce', 'leaf', 'leave', 'cheese', 'sugar', 'flour', 'syrup', 'vinegar']);
+const FORMS = new Set(['extract', 'powder', 'flake', 'seed', 'juice', 'zest', 'paste', 'sauce', 'leaf', 'leave', 'cheese', 'sugar', 'flour', 'syrup', 'vinegar', 'stick',
+  'thigh', 'breast', 'fillet', 'drumstick']);
+// How something should be when it goes in; it says nothing about what it is.
+const STATES = new Set(['cold', 'warm', 'hot', 'optional']);
 // Words too vague to identify an ingredient on their own.
 const VAGUE = new Set(['ground', 'dried', 'red', 'green', 'white', 'black', 'brown', 'yellow', 'dark', 'light', 'golden', 'sweet', 'hot', 'cold', 'warm',
   'fresh', 'pure', 'plain', 'full-fat', 'all-purpose', 'unsalted', 'salted', 'granulated', 'powdered', 'heavy', 'toasted', 'store-bought', 'optional',
@@ -30,11 +33,15 @@ const isHeading = (i: Ingredient) => !!i.section || (!i.quantity && /^for\b|:$/i
 
 /** The things one ingredient line names: "ghee or olive oil" is two. */
 function names(raw: string): string[][] {
-  const plain = withoutExtraAmount(raw).replace(/\([^)]*\)?/g, ' ').replace(/^\s*(optional|for garnish)\s*:/i, ' ').replace(/\b(plus|from|for)\b.*$/i, ' ');
+  const plain = cleanName(raw).replace(/\([^)]*\)?/g, ' ').replace(/^\s*(optional|for garnish)\s*:/i, ' ').replace(/\b(plus|from|for)\b.*$/i, ' ');
   // Commas usually introduce preparation, but a short list ending in "or"/"and" names several things.
   const listed = /^[^,]+(,[^,]+)*\s+(or|and)\s+[^,]+$/i.test(plain) ? plain.split(/,|\bor\b|\band\b/i) : plain.split(/\bor\b|\band\b/i);
   return listed
-    .map((part) => words(itemName(part).name).filter((w) => w.length > 2))
+    .map((part) => {
+      const found = words(itemName(part).name).filter((w) => w.length > 2);
+      while (found.length > 1 && STATES.has(found[found.length - 1])) found.pop();
+      return found;
+    })
     .filter((w) => w.length);
 }
 

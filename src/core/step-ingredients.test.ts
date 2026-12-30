@@ -28,9 +28,21 @@ describe('ingredientsForStep', () => {
   it('does not take "cream cheese" to mean cream', () => {
     expect(match('Beat the cream cheese until smooth.')).toEqual(['cream cheese, softened']);
   });
-  it('reads past a second amount left on the name', () => {
-    const split = [{ name: 'plus 2 teaspoons honey, preferably clover', quantity: '2 tbsp' }];
-    expect(ingredientsForStep('Combine the nuts with 2 tablespoons of the honey.', split)).toHaveLength(1);
+  it.each([
+    ['plus 2 teaspoons honey, preferably clover', 'Stir in the honey.'],
+    ['to 6 bone-in, skin-on chicken thighs', 'Brown the chicken.'],
+    ['8-oz. skinless, boneless chicken breasts', 'Brown the chicken.'],
+    ['1 1/2-lb. skinless, boneless salmon fillet', 'Season the salmon.'],
+    ['-pound whole chicken', 'Pat the chicken dry.'],
+    ['1b [910 g] boneless chicken breast', 'Brown the chicken.'],
+    ['🐔 boneless, skinless chicken thighs', 'Brown the chicken.'],
+    ['+1 teaspoon chopped ginger', 'Add the ginger.'],
+    ['salted, roasted peanuts', 'Top with peanuts.'],
+    ['whole milk cold', 'Pour in the milk.'],
+    ['cinnamon stick', 'Add the cinnamon.'],
+    ['5-spice powder', 'Add the 5-spice powder.'],
+  ])('reads "%s"', (name, step) => {
+    expect(ingredientsForStep(step, [{ name, quantity: '1' }])).toHaveLength(1);
   });
   it('uses a qualifier to choose between similar ingredients', () => {
     expect(match('Drizzle with sesame oil.')).toEqual(['toasted sesame oil']);
