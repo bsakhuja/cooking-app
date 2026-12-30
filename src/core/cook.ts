@@ -46,6 +46,12 @@ export function findTimers(step: string): StepTimer[] {
   });
 }
 
+/** 90 reads "1 min 30 sec". */
+export function formatDuration(seconds: number): string {
+  const parts = [[Math.floor(seconds / 3600), 'hr'], [Math.floor(seconds / 60) % 60, 'min'], [seconds % 60, 'sec']] as const;
+  return parts.filter(([n]) => n).map(([n, unit]) => `${n} ${unit}`).join(' ');
+}
+
 /** Splits steps into real steps, each tagged with the section heading above it. */
 export function cookSteps(steps: string[]): { text: string; section?: string }[] {
   let section: string | undefined;

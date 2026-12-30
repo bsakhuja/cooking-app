@@ -35,7 +35,7 @@ const DESCRIPTORS = new Set(('fresh freshly large medium small finely coarsely r
   'skinless boneless bone-in skin-on ripe raw cooked cooled plump trimmed pitted halved smashed divided optional extra-virgin ' +
   'kosher melted softened drained rinsed deveined whole').split(' '));
 
-function singular(word: string): string {
+export function singular(word: string): string {
   if (/(ss|us|is)$/.test(word) || word.length < 4) return word;
   if (/(potato|tomato)es$/.test(word)) return word.slice(0, -2);
   if (/ies$/.test(word)) return `${word.slice(0, -3)}y`;

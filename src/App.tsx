@@ -14,6 +14,8 @@ import { Groceries } from './Groceries';
 import { AddRecipe } from './AddRecipe';
 import { CookHistory, HistoryView, RatePrompt, type Rating } from './History';
 import { draftFromHash } from './core/recipe-page';
+import { convertText, usesUsUnits } from './core/units';
+import { UnitSelect, useUnits } from './UnitSelect';
 import { forgetThumb, Icon, Thumb, type IconName } from './ui';
 
 const TABS = ['Library', 'Week', 'Groceries', 'History', 'Settings'] as const;
@@ -23,6 +25,7 @@ const bookmarked = draftFromHash(location.hash);
 
 export default function App({ api, people }: { api?: Remote; people?: string[] }) {
   const st = useStore(api, people);
+  const [units, setUnits] = useUnits();
   const [cooking, setCooking] = useState<Recipe | null>(null);
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('');
@@ -206,10 +209,10 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
               <CookHistory st={st} recipeId={open.id} />
             </div>
             <div className="recipe-text">
-              <h4>Ingredients</h4>
-              <IngredientList items={open.ingredients} />
+              <div className="step-head"><h4>Ingredients</h4><UnitSelect units={units} onChange={setUnits} /></div>
+              <IngredientList items={open.ingredients} units={units} />
               <h4>Steps</h4>
-              <ol className="steps">{cookSteps(open.steps).map((x, n) => <li key={n}>{x.section && x.section !== cookSteps(open.steps)[n - 1]?.section && <b>{x.section}<br /></b>}{x.text}</li>)}</ol>
+              <ol className="steps">{cookSteps(open.steps).map((x, n) => <li key={n}>{x.section && x.section !== cookSteps(open.steps)[n - 1]?.section && <b>{x.section}<br /></b>}{convertText(x.text, units, usesUsUnits([...open.ingredients.map((i) => i.quantity), ...open.steps]))}</li>)}</ol>
               {open.notes && <><h4>Notes</h4><p>{open.notes}</p></>}
               {open.sourceUrl && /^https?:/.test(open.sourceUrl) && <p><a href={open.sourceUrl} target="_blank" rel="noreferrer">Original recipe</a></p>}
             </div>
@@ -224,7 +227,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         key={editing.id} initial={null} editing={editing} existing={st.recipes} onClose={() => closeEdit(editing)}
         onSave={async (r) => { await st.updateRecipe(r); closeEdit(r); }}
       />}
-      {cooking && <CookMode recipe={cooking} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}
+      {cooking && <CookMode recipe={cooking} units={units} onUnits={setUnits} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}
       {rating && <RatePrompt
         rating={rating} people={st.people} onClose={() => setRating(null)}
         onCooked={(ratings) => { st.logCook(rating.recipe.id, ratings); setRating(null); }}
