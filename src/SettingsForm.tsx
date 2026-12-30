@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { handledThrough } from './core/autolog';
 import { DEFAULT_STAPLES } from './core/grocery';
 import type { Settings } from './core/planner';
+import { today } from './store';
 
 const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
@@ -13,8 +15,12 @@ export function SettingsForm({ settings, onSave }: { settings: Settings; onSave:
     <form className="settings" onChange={() => setSaved(false)} onSubmit={(e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
+      const autoLog = f.get('autoLog') === 'on';
       onSave({
         ...settings,
+        autoLog,
+        // Turning it back on starts from today rather than filling in the days it was off.
+        autoLoggedThrough: autoLog && settings.autoLog === false ? handledThrough(settings, today()) : settings.autoLoggedThrough,
         nightsPerWeek: Number(f.get('nightsPerWeek')),
         newPerWeek: Number(f.get('newPerWeek')),
         excludeWeeks: Number(f.get('excludeWeeks')),
@@ -34,6 +40,9 @@ export function SettingsForm({ settings, onSave }: { settings: Settings; onSave:
       <label>Words to avoid, comma separated<input name="avoid" defaultValue={settings.avoid.join(', ')} /></label>
       <small>This only matches words in titles, tags and ingredients. Check recipes yourself for dietary needs.</small>
       <label>Location (for the AI planner later)<input name="location" defaultValue={settings.location} /></label>
+      <h2>Cooking history</h2>
+      <label className="check"><input name="autoLog" type="checkbox" defaultChecked={settings.autoLog !== false} />Mark planned dinners as cooked</label>
+      <small>The day after a planned dinner, it is added to your history. Remove the entry if you didn’t make it, and it carries over again.</small>
       <h2>Grocery list</h2>
       <label>Servings to cook per dinner (blank keeps each recipe as written)<input name="servings" type="number" min={1} max={50} defaultValue={settings.servings ?? ''} /></label>
       <label>Pantry staples to hide, comma separated<input key={String(settings.staples)} name="staples" defaultValue={(settings.staples ?? DEFAULT_STAPLES).join(', ')} /></label>

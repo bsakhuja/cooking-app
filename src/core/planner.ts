@@ -17,6 +17,8 @@ export interface Settings {
   servings?: number; // portions to cook per dinner; the grocery list scales to this, unset means as written
   tagRules?: TagRules; // automatic tags turned off, renamed or removed
   staples?: string[]; // pantry items the grocery list hides; unset means the defaults
+  autoLog?: boolean; // mark planned dinners cooked once their day passes; unset means on
+  autoLoggedThrough?: string; // last day auto-logging has handled, YYYY-MM-DD
 }
 
 export const DEFAULT_SETTINGS: Settings = {

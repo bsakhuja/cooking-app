@@ -229,3 +229,5 @@ main>.settings .settings{padding:0}
 @keyframes burst{0%{transform:scale(.7);opacity:0}30%{opacity:1}100%{transform:scale(1.12);opacity:0}}
 @keyframes pop{from{transform:translateY(8px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.citrus,.slice,.zest,.loading p{animation:none}}
+.when{display:block;margin:0 0 12px}.when input{display:block;margin-top:4px}
+.settings label.check{display:flex;align-items:center;gap:8px}.settings label.check input{width:auto;margin:0}
