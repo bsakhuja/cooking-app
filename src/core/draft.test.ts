@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_DRAFT, recipeFromDraft, splitIngredient } from './draft';
+import { draftFromRecipe, editRecipe, EMPTY_DRAFT, recipeFromDraft, splitIngredient } from './draft';
 import { bookmarklet, draftFromHash, draftFromJsonLd, jsonLdBlocks } from './recipe-page';
 
 describe('typed recipes', () => {
@@ -15,6 +15,30 @@ describe('typed recipes', () => {
   it('builds a recipe and drops non-web links', () => {
     const r = recipeFromDraft({ ...EMPTY_DRAFT, title: ' Soup ', sourceUrl: 'javascript:alert(1)', steps: 'Boil\n\n Serve ', tags: 'soup, soup,' }, 'x');
     expect(r).toMatchObject({ id: 'x', title: 'Soup', sourceUrl: undefined, sourceType: 'new', steps: ['Boil', 'Serve'], tags: ['soup'] });
+  });
+});
+
+describe('editing', () => {
+  const original = {
+    id: 'a', title: 'Stew', sourceType: 'other' as const, sourceUrl: 'cookbook p. 12',
+    ingredients: [{ name: 'Sauce', section: true }, { quantity: '2 fluid_ounce', name: 'stock' }, { quantity: '1 cup', name: 'rice' }],
+    steps: ['Brown the meat.\nSet aside.', 'Simmer.'], tags: ['beef, slow'], servings: 0.5,
+    rating: 4, markedCooked: true, photoCount: 2,
+  };
+  it('changes nothing when nothing is typed', () => {
+    expect(editRecipe(original, draftFromRecipe(original))).toEqual(original);
+  });
+  it('keeps untouched lines and everything outside the form', () => {
+    const d = draftFromRecipe(original);
+    const r = editRecipe(original, { ...d, title: 'Beef stew', ingredients: `${d.ingredients}\n2 carrots`, steps: d.steps.replace('Simmer.', 'Simmer 1 hour.') });
+    expect(r).toEqual({
+      ...original, title: 'Beef stew',
+      ingredients: [...original.ingredients, { quantity: '2', name: 'carrots' }],
+      steps: ['Brown the meat.\nSet aside.', 'Simmer 1 hour.'],
+    });
+  });
+  it('clears an emptied field', () => {
+    expect(editRecipe(original, { ...draftFromRecipe(original), servings: '', tags: '' })).toMatchObject({ servings: undefined, tags: [] });
   });
 });
 
