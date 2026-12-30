@@ -28,3 +28,13 @@ export async function idbPut(store: string, key: string, value: unknown): Promis
     tx.onerror = () => reject(tx.error);
   });
 }
+
+export async function idbDelete(store: string, key: string): Promise<void> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}

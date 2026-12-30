@@ -36,6 +36,9 @@ export async function loadHousehold(db: SupabaseClient) {
 }
 
 export function remote(db: SupabaseClient, household: string) {
+  // Removing a photo reuses file names, so downloads must not come from an old cached copy.
+  let version = Date.now();
+  const photoPath = (recipeId: string, n: number) => `${household}/${recipeId}/${n}.jpg`;
   return {
     async load() {
       const [recipes, log, plan, weeks, home] = await Promise.all([
@@ -70,10 +73,15 @@ export function remote(db: SupabaseClient, household: string) {
     },
     photos: {
       async put(recipeId: string, n: number, photo: Blob) {
-        check(await db.storage.from('photos').upload(`${household}/${recipeId}/${n}.jpg`, photo, { upsert: true, contentType: 'image/jpeg' }));
+        check(await db.storage.from('photos').upload(photoPath(recipeId, n), photo, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' }));
+        version++;
       },
       async get(recipeId: string, n: number) {
-        return check(await db.storage.from('photos').download(`${household}/${recipeId}/${n}.jpg`)) ?? undefined;
+        return check(await db.storage.from('photos').download(photoPath(recipeId, n), { cacheNonce: String(version) }, { cache: 'no-store' })) ?? undefined;
+      },
+      async delete(recipeId: string, n: number) {
+        check(await db.storage.from('photos').remove([photoPath(recipeId, n)]));
+        version++;
       },
     },
     async setPhotoCount(id: string, count: number) {
