@@ -149,6 +149,9 @@ legend{font-weight:700;padding:0 6px}
 .settings input,.settings textarea{font-weight:400}
 .settings>button{align-self:flex-start}
 .settings h2{margin:0}
+.tagfield{display:flex;flex-direction:column;gap:6px}.tagfield>label{display:block}
+.tagfield .pills{margin:0}.tagfield .pills li{display:flex;align-items:center;background:var(--soft);border-radius:999px;padding-left:12px}
+.tagfield .pills span{padding:0;background:none}.tagfield .pills button{background:none;min-height:36px;padding:0 12px}
 main>.settings{max-width:640px;margin:0 auto 16px;border:1px solid var(--line);border-radius:22px;padding:20px}
 .signin{display:flex;flex-direction:column;gap:12px;max-width:360px;margin:15vh auto;padding:0 16px}
 .signin h1{color:var(--acc)}

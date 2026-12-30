@@ -47,6 +47,13 @@ describe('crouton import', () => {
     const unmarked = [{ ...again.updates[0], markedCooked: false }];
     expect(parseCrouton(rated, unmarked).updates).toEqual([]);
   });
+  it('leaves an edited recipe alone on re-import, and does not bring its skipped twin back', () => {
+    const file = [sample[0], { ...sample[0], uuid: 'c' }];
+    const [kept] = parseCrouton(file).recipes;
+    const edited = { ...kept, title: 'My pasta', ingredients: [{ name: 'Penne' }] };
+    for (const again of [file, [...file].reverse()])
+      expect(parseCrouton(again, [edited])).toMatchObject({ recipes: [], updates: [], duplicates: 2 });
+  });
   it('handles ranges, units, sections, ratings and drops photos', () => {
     const [r] = parseCrouton({
       name: 'Salad', rating: 0, images: ['AAAA'],

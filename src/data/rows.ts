@@ -20,6 +20,12 @@ export const fromRecipe = (r: Recipe, household_id: string) => ({
   photo_count: r.photoCount ?? 0,
 });
 
+/** The columns an edit may change. Ratings, cooked mark and photo count are saved on their own. */
+export const fromEdit = (r: Recipe) => {
+  const { household_id: _h, id: _id, rating: _r, marked_cooked: _m, photo_count: _p, ...columns } = fromRecipe(r, '');
+  return columns;
+};
+
 export const toRecipe = (x: any): Recipe => ({
   id: x.id,
   title: x.title,

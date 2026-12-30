@@ -19,5 +19,7 @@ The first person to sign in creates the household. To add a second person, inser
 page's schema.org data. Sites that refuse that (NYT Cooking) use the "Save recipe" bookmark copied from the same screen.
 Photos go through the Claude connection, which needs migration `0004`.
 
+Open a recipe and choose "Edit" to change it. Importing from Crouton again does not undo edits.
+
 ## Connect Claude
 In the app under Settings, create a token, then add a custom connector in Claude with `<app URL>/api/mcp` and the token as a Bearer API key. The endpoint is `api/mcp.ts`; tools are in `server/tools.ts`.

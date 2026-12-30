@@ -5,7 +5,7 @@ import { SECTION, type Ingredient, type Recipe } from './types.js';
  * Crouton importer, checked against a real export of .crumb files (one JSON object per recipe).
  * Also accepts an array or { recipes: [...] }. Fields are read defensively.
  * Photos are not handled here (they are ~99% of the export size); see data/photos.ts.
- * Re-importing matches on Crouton's uuid and only fills in what an existing recipe is missing.
+ * Re-importing matches on Crouton's uuid and only fills in what an existing recipe is missing, so edits made here stay.
  */
 /** A rating in Crouton means the dish has been made. Set false to import ratings without the cooked mark. */
 const RATED_COUNTS_AS_COOKED = true;
@@ -59,6 +59,19 @@ export function sourceTypeOf(url?: string, name?: string): Recipe['sourceType'] 
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+const titleOf = (raw: any) => str(raw?.name) ?? str(raw?.title);
+const linkOf = (raw: any) => str(raw?.webLink) ?? str(raw?.sourceUrl) ?? str(raw?.url);
+const ingredientsOf = (raw: any): Ingredient[] =>
+  (Array.isArray(raw?.ingredients) ? raw.ingredients : [])
+    .slice()
+    .sort((a: any, b: any) => (num(a?.order) ?? 0) - (num(b?.order) ?? 0))
+    .map(ingredient)
+    .filter((i: Ingredient | null): i is Ingredient => !!i);
+// A duplicate has the same title, source and ingredient list: same-named recipes that differ are both kept.
+const signature = (title: string, url: string | undefined, ingredients: Ingredient[]) =>
+  [norm(title), url ?? '', ingredients.map((i) => norm(i.name)).join(',')].join('|');
+const fileSignature = (raw: any) => signature(titleOf(raw) ?? '', linkOf(raw), ingredientsOf(raw));
+
 export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResult {
   const list: any[] = Array.isArray(json)
     ? json
@@ -68,21 +81,21 @@ export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResu
         ? [json]
         : [];
   const result: ImportResult = { recipes: [], updates: [], skipped: 0, duplicates: 0, warnings: [] };
-  // A duplicate has the same title, source and ingredient list: same-named recipes that differ are both kept.
-  const signature = (title: string, url: string | undefined, ingredients: Ingredient[]) =>
-    [norm(title), url ?? '', ingredients.map((i) => norm(i.name)).join(',')].join('|');
   const seen = new Set(existing.flatMap((r) => [r.id, signature(r.title, r.sourceUrl, r.ingredients)]));
 
   const byId = new Map(existing.map((r) => [r.id, r]));
 
+  // A recipe already imported may have been edited since. Its skipped twins still match the file, not the edit.
+  for (const raw of list) if (byId.has(str(raw?.uuid) ?? '')) seen.add(fileSignature(raw));
+
   for (const raw of list) {
-    const title = str(raw?.name) ?? str(raw?.title);
+    const title = titleOf(raw);
     if (!title) {
       result.skipped++;
       result.warnings.push('Skipped an entry with no name.');
       continue;
     }
-    const sourceUrl = str(raw.webLink) ?? str(raw.sourceUrl) ?? str(raw.url);
+    const sourceUrl = linkOf(raw);
     const steps = (Array.isArray(raw.steps) ? raw.steps : [])
       .slice()
       .sort((a: any, b: any) => (num(a?.order) ?? 0) - (num(b?.order) ?? 0))
@@ -91,11 +104,7 @@ export function parseCrouton(json: unknown, existing: Recipe[] = []): ImportResu
         return text && s?.isSection ? SECTION + text : text;
       })
       .filter((s: string | undefined): s is string => !!s);
-    const ingredients = (Array.isArray(raw.ingredients) ? raw.ingredients : [])
-      .slice()
-      .sort((a: any, b: any) => (num(a?.order) ?? 0) - (num(b?.order) ?? 0))
-      .map(ingredient)
-      .filter((i: Ingredient | null): i is Ingredient => !!i);
+    const ingredients = ingredientsOf(raw);
     const tags: string[] = [
       ...(Array.isArray(raw.tags) ? raw.tags : []),
       ...(Array.isArray(raw.folders) ? raw.folders : []),
