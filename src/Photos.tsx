@@ -1,47 +1,69 @@
 import { useEffect, useState } from 'react';
-import { shrinkBlob, type PhotoStore } from './data/photos';
+import { removePhoto, shrinkBlob, type PhotoStore } from './data/photos';
 
-export function Photos({ store, recipeId, count }: { store: PhotoStore; recipeId: string; count: number }) {
-  const [urls, setUrls] = useState<string[]>([]);
+interface Props {
+  store: PhotoStore;
+  recipeId: string;
+  count: number;
+  onCount: (count: number) => Promise<void>;
+}
+
+/** A recipe's pictures, each removable, plus a button to add one after them. */
+export function Photos({ store, recipeId, count, onCount }: Props) {
+  const [shown, setShown] = useState<{ n: number; url: string }[]>([]);
+  const [busy, setBusy] = useState('');
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [error, setError] = useState('');
+
   useEffect(() => {
+    if (busy) return; // files are being renumbered
     let gone = false;
-    let made: string[] = [];
+    let made: { n: number; url: string }[] = [];
     Promise.all(Array.from({ length: count }, (_, n) => store.get(recipeId, n)))
       .then((blobs) => {
         if (gone) return;
-        made = blobs.flatMap((b) => (b ? [URL.createObjectURL(b)] : []));
-        setUrls(made);
+        made = blobs.flatMap((b, n) => (b ? [{ n, url: URL.createObjectURL(b) }] : []));
+        setShown(made);
       })
       .catch(() => { /* a missing photo should not block the recipe */ });
     return () => {
       gone = true;
-      made.forEach((u) => URL.revokeObjectURL(u));
+      made.forEach((p) => URL.revokeObjectURL(p.url));
+      setShown([]);
     };
-  }, [store, recipeId, count]);
-  return <>{urls.map((u) => <img key={u} className="photo" src={u} alt="" />)}</>;
-}
+  }, [store, recipeId, count, busy]);
 
-/** Adds a picture after the ones the recipe already has. */
-export function AddPhoto({ store, recipeId, count, onAdded }: { store: PhotoStore; recipeId: string; count: number; onAdded: (count: number) => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  async function add(file: File) {
-    setBusy(true);
+  async function run(label: string, failed: string, action: () => Promise<void>) {
+    setBusy(label);
+    setConfirming(null);
     setError('');
     try {
-      await store.put(recipeId, count, await shrinkBlob(file));
-      await onAdded(count + 1);
+      await action();
     } catch (e) {
-      setError(`Photo not added: ${(e as Error).message}`);
+      setError(`${failed}: ${(e as Error).message}`);
     }
-    setBusy(false);
+    setBusy('');
   }
+
+  const add = (file: File) => run('add', 'Photo not added', async () => {
+    await store.put(recipeId, count, await shrinkBlob(file));
+    await onCount(count + 1);
+  });
+  const remove = (n: number) => run('remove', 'Photo not removed', () => removePhoto(store, recipeId, n, count, onCount));
 
   return (
     <>
-      <label className="btn">{busy ? 'Adding photo…' : 'Add photo'}
-        <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) add(f); }} />
+      {shown.map((p) => (
+        <figure key={p.url}>
+          <img className="photo" src={p.url} alt="" />
+          {confirming === p.n
+            ? <><button onClick={() => remove(p.n)}>Delete this photo</button>{' '}<button onClick={() => setConfirming(null)}>Keep it</button></>
+            : <button onClick={() => setConfirming(p.n)}>Remove photo</button>}
+        </figure>
+      ))}
+      {busy === 'remove' && <p>Removing photo…</p>}
+      <label className="btn">{busy === 'add' ? 'Adding photo…' : 'Add photo'}
+        <input type="file" accept="image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) add(f); }} />
       </label>
       {error && <p className="msg">{error}</p>}
     </>

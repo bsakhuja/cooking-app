@@ -27,3 +27,4 @@ nav{display:flex;gap:8px;margin-bottom:12px}nav button[aria-current]{background:
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .settings textarea{font:inherit;padding:6px 10px;border:1px solid #bbb;border-radius:6px}.actions input{flex:1}
 .settings{display:flex;flex-direction:column;gap:12px}.settings label{display:flex;flex-direction:column;gap:4px}
+figure{margin:8px 0}figure .photo{margin:0 0 4px}
