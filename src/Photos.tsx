@@ -8,14 +8,16 @@ interface Props {
   onCount: (count: number) => Promise<void>;
 }
 
-/** A recipe's pictures, swiped or clicked through, each removable, plus a button to add one after them. */
+/** A recipe's pictures, swiped or clicked through, each enlargeable and removable, plus a button to add one after them. */
 export function Photos({ store, recipeId, count, onCount }: Props) {
   const [shown, setShown] = useState<{ n: number; url: string }[]>([]);
   const [busy, setBusy] = useState('');
   const [confirming, setConfirming] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [at, setAt] = useState(0); // the photo in view
+  const [zoomed, setZoomed] = useState<string>(); // the photo open full screen
   const slides = useRef<HTMLDivElement>(null);
+  const viewer = useRef<HTMLDialogElement>(null);
   const current = shown[Math.min(at, shown.length - 1)];
   const many = shown.length > 1;
 
@@ -41,7 +43,17 @@ export function Photos({ store, recipeId, count, onCount }: Props) {
     setAt(i);
     setConfirming(null);
   };
+  useEffect(() => {
+    if (zoomed) viewer.current?.showModal();
+  }, [zoomed]);
+  const enlarge = () => setZoomed(current?.url);
+
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.target === slides.current && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      enlarge();
+      return;
+    }
     const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
     if (!step || !many) return;
     e.preventDefault();
@@ -89,7 +101,8 @@ export function Photos({ store, recipeId, count, onCount }: Props) {
     <>
       {current && (
         <div className="carousel" role="group" aria-roledescription="carousel" aria-label="Recipe photos" onKeyDown={onKeyDown}>
-          <div className={many ? 'slides many' : 'slides'} ref={slides} onScroll={onScroll} tabIndex={many ? 0 : undefined}>
+          <div className={many ? 'slides many' : 'slides'} ref={slides} onScroll={onScroll} onClick={enlarge}
+            role="button" tabIndex={0} aria-label={many ? `Enlarge photo ${Math.min(at, shown.length - 1) + 1} of ${shown.length}` : 'Enlarge photo'}>
             {shown.map((p, i) => <img key={p.url} className="photo" src={p.url} alt={`Photo ${i + 1} of ${shown.length}`} draggable={false} />)}
           </div>
           {many && <>
@@ -101,6 +114,13 @@ export function Photos({ store, recipeId, count, onCount }: Props) {
             ? <><button className="keep" onClick={() => setConfirming(null)}>Keep it</button><button className="remove" onClick={() => remove(current.n)}>Delete this photo</button></>
             : <button className="remove" onClick={() => setConfirming(current.n)}>Remove photo</button>}
         </div>
+      )}
+      {zoomed && (
+        // Tapping anywhere closes it; so does Escape.
+        <dialog className="viewer" ref={viewer} aria-label="Full photo" onClick={() => viewer.current?.close()} onClose={() => setZoomed(undefined)}>
+          <img src={zoomed} alt="" />
+          <button>Close</button>
+        </dialog>
       )}
       {busy === 'remove' && <p>Removing photo…</p>}
       <label className="btn">{busy === 'add' ? 'Adding photo…' : 'Add photo'}
