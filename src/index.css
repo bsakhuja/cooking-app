@@ -53,6 +53,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 .recipe h3{margin-top:14px}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pills span{background:var(--soft);border-radius:999px;padding:3px 12px;font-size:.85rem;font-weight:600}
+.pills span.auto{background:none;border:1px dashed currentColor;font-weight:500}
 .photos figure{position:relative;margin:0 0 10px}
 .photo{display:block;width:100%;max-height:50vh;object-fit:cover;border-radius:22px}
 .photos figure button{position:absolute;right:10px;bottom:10px;background:#fff;min-height:36px;padding:4px 14px;font-size:.85rem}
