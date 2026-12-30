@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createAlarm } from './alarm';
 import { cookSteps, findTimers, scaleQuantity } from './core/cook';
 import type { Ingredient, Recipe } from './core/types';
 
@@ -46,12 +47,23 @@ export function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => v
     };
   }, []);
 
+  // One alarm per cook session. It rings while any finished timer has not been dismissed.
+  const [alarm] = useState(() => createAlarm());
+  const finished = timers.filter((t) => t.endsAt <= now).map((t) => t.id).join();
+  useEffect(() => {
+    if (!finished) return;
+    alarm.start();
+    return () => alarm.stop();
+  }, [alarm, finished]);
+  useEffect(() => () => alarm.close(), [alarm]);
+
   const steps = cookSteps(recipe.steps);
   const total = steps.length;
   const text = steps[step]?.text ?? 'This recipe has no steps.';
 
   return (
-    <div className="cook">
+    // Any tap re-enables sound if the phone suspended it while the app was hidden.
+    <div className="cook" onPointerDown={alarm.unlock}>
       <div className="bar">
         <button onClick={onClose}>Close</button>
         <b>{recipe.title}</b>
@@ -67,6 +79,7 @@ export function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => v
       <p className="step">{text}</p>
       {findTimers(text).map((t, n) => (
         <button key={n} onClick={() => {
+          alarm.unlock();
           const start = Date.now();
           setNow(start); // otherwise the first tick shows one second too many
           setTimers((all) => [...all, { id: start + n, label: t.label, endsAt: start + t.seconds * 1000 }]);
@@ -74,6 +87,7 @@ export function CookMode({ recipe, onClose }: { recipe: Recipe; onClose: () => v
           Start {t.label} timer
         </button>
       ))}
+      {timers.length > 0 && <p><small>Keep this screen open. Timers can't ring if the phone is locked or you switch apps.</small></p>}
       <ul className="timers">
         {timers.map((t) => {
           const left = Math.max(0, Math.ceil((t.endsAt - now) / 1000));
