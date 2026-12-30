@@ -34,14 +34,21 @@ describe('planner', () => {
   it('carries over unmade dinners first and skips recently cooked ones', () => {
     const plan = [{ date: '2026-12-29', meal: 'dinner' as const, recipeId: 'h' }, { date: '2026-12-30', meal: 'dinner' as const, recipeId: 'a' }];
     const log = [{ id: '1', recipeId: 'a', date: '2026-12-30', ratings: {} }];
-    expect(carryOver('2027-01-04', plan, log)).toEqual(['h']);
-    const draft = draftWeek(input({ plan, log }));
+    expect(carryOver('2027-01-04', plan, log, '2027-01-02')).toEqual(['h']);
+    const draft = draftWeek(input({ plan, log, today: '2027-01-02' }));
     expect(draft[0]).toMatchObject({ recipeId: 'h', reason: 'Carried over, not made yet' });
     expect(draft.map((s) => s.recipeId)).not.toContain('a');
-    const result = approve('2027-01-04', draft, plan, log);
+    const result = approve('2027-01-04', draft, plan, log, '2027-01-02');
     expect(result.removed).toEqual([plan[0]]);
     expect(result.next).toContainEqual(plan[1]);
     expect(result.next).toHaveLength(5);
+  });
+  it('leaves dinners still ahead alone when next week is drafted early', () => {
+    const plan = [{ date: '2027-01-03', meal: 'dinner' as const, recipeId: 'h' }];
+    expect(carryOver('2027-01-04', plan, [], '2027-01-02')).toEqual([]);
+    const draft = draftWeek(input({ plan, today: '2027-01-02', settings: { ...DEFAULT_SETTINGS, nightsPerWeek: 7 } }));
+    expect(draft.map((s) => s.recipeId)).not.toContain('h');
+    expect(approve('2027-01-04', draft, plan, [], '2027-01-02').removed).toEqual([]);
   });
   it('swaps one night only', () => {
     const draft = draftWeek(input());
