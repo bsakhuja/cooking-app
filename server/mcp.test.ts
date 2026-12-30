@@ -15,6 +15,6 @@ describe('mcp endpoint', () => {
   it('lists the tools', async () => {
     const res = await call({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
     const names = (await res.json()).result.tools.map((t: { name: string }) => t.name);
-    expect(names).toEqual(['get_week', 'search_recipes', 'get_recipe', 'save_draft_week', 'log_cook']);
+    expect(names).toEqual(['get_week', 'search_recipes', 'get_recipe', 'save_draft_week', 'save_recipe', 'log_cook']);
   });
 });

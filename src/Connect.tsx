@@ -22,7 +22,7 @@ export function Connect({ addToken, revokeTokens }: { addToken: (hash: string) =
   return (
     <div className="settings">
       <h2>Connect Claude</h2>
-      <p>Claude can then read your recipes, save draft weeks and log cooks. It cannot approve a week or edit recipes.</p>
+      <p>Claude can then read your recipes, save draft weeks, log cooks and add new recipes, for example from a photo you share. It cannot approve a week, or change or delete recipes.</p>
       <ol>
         <li>Create a token and copy it.</li>
         <li>In Claude, add a custom connector with the URL <code>{location.origin}/api/mcp</code></li>

@@ -3,7 +3,7 @@ import { SECTION } from './types.js';
 
 const FRACTIONS: Record<string, number> = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125 };
 const NUM = String.raw`(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?(?:\s*[½⅓⅔¼¾⅛])?|[½⅓⅔¼¾⅛])`;
-const LEADING = new RegExp(`^\\s*(${NUM})(?:(\\s*(?:-|–|to)\\s*)(${NUM}))?`);
+export const LEADING = new RegExp(`^\\s*(${NUM})(?:(\\s*(?:-|–|to)\\s*)(${NUM}))?`);
 
 function toNumber(s: string): number {
   return s

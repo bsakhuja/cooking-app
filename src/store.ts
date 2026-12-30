@@ -49,6 +49,11 @@ export function useStore(remote?: Remote, people?: string[]) {
       setS((p) => ({ ...p, recipes: [...p.recipes.map((r) => changed.get(r.id) ?? r), ...res.recipes] }));
       return res;
     },
+    /** Saved before it shows, so a failure leaves the form open to retry. */
+    async addRecipe(recipe: Recipe) {
+      await remote?.addRecipes([recipe]);
+      setS((p) => ({ ...p, recipes: [...p.recipes, recipe] }));
+    },
     clearSamples: () => {
       const ids = new Set(SAMPLE_RECIPES.map((r) => r.id));
       setS((p) => ({

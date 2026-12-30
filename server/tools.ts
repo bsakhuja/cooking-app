@@ -2,10 +2,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { recipeFromDraft } from '../src/core/draft.js';
 import { addDays, carryOver, DEFAULT_SETTINGS, isDinner, weekDates, weekStart, type Settings } from '../src/core/planner.js';
 import { recipeStatus } from '../src/core/status.js';
 import type { CookLogEntry, PlanSlot, Recipe } from '../src/core/types.js';
-import { fromLog, fromWeek, toLog, toRecipe, toSlot, toWeek } from '../src/data/rows.js';
+import { fromLog, fromRecipe, fromWeek, toLog, toRecipe, toSlot, toWeek } from '../src/data/rows.js';
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -48,7 +49,8 @@ export function buildServer(db: SupabaseClient): McpServer {
       'Meal planning for one household. To plan a week: call get_week, then search_recipes (dinners_only) and ' +
       'get_recipe to check ingredients against the dietary rules, then save_draft_week. Honor avoid words and ' +
       'preferred proteins, carry over unmade dinners, do not repeat recently cooked ones, and give a one-line ' +
-      'reason per pick. Drafts change nothing until a person approves them in the app.',
+      'reason per pick. Drafts change nothing until a person approves them in the app. ' +
+      'To add a recipe from a photo or pasted text, use save_recipe.',
   });
 
   server.registerTool('get_week', {
@@ -129,6 +131,42 @@ export function buildServer(db: SupabaseClient): McpServer {
     const draft = args.dinners.map((d) => ({ date: d.date, recipeId: d.recipe_id, reason: d.reason }));
     check(await db.from('plan_weeks').upsert(fromWeek(start, { ...week, draft }, false, id)));
     return json({ saved: draft.length, week: start, next: 'Open the app, go to Week, review the draft and approve it.' });
+  });
+
+  server.registerTool('save_recipe', {
+    description: 'Add a new recipe to the library, for example one read from a photo or pasted text. Copy the source faithfully, ' +
+      'say what you could not read, and save only after the person has seen it. It cannot change or delete recipes.',
+    inputSchema: {
+      title: z.string().trim().min(1).max(200),
+      ingredients: z.array(z.string().max(500)).max(100).describe('One per entry, amount first. "## Name" starts a section.'),
+      steps: z.array(z.string().max(4000)).max(100).describe('One per entry. "## Name" starts a section.'),
+      servings: z.number().positive().optional(),
+      total_minutes: z.number().positive().optional(),
+      tags: z.array(z.string().max(50)).max(20).optional(),
+      source_url: z.url().max(2000).optional(),
+      source_name: z.string().max(200).optional().describe('Book, person or site it came from'),
+      notes: z.string().max(4000).optional(),
+      allow_duplicate: z.boolean().optional(),
+    },
+  }, async (a) => {
+    const { id } = await context(db);
+    const oneLine = (x: string) => x.replace(/\s*\n\s*/g, ' ');
+    const recipe = recipeFromDraft({
+      title: a.title, sourceUrl: a.source_url ?? '', sourceName: a.source_name ?? '', notes: a.notes ?? '',
+      servings: String(a.servings ?? ''), totalMinutes: String(a.total_minutes ?? ''), tags: (a.tags ?? []).join(','),
+      ingredients: a.ingredients.map(oneLine).join('\n'), steps: a.steps.map(oneLine).join('\n'),
+    });
+    if (!a.allow_duplicate) {
+      const same = (await all(db, 'recipes', 'id, title, source_url', 'id')).find((r) =>
+        r.title.trim().toLowerCase() === recipe.title.toLowerCase() || (recipe.sourceUrl && r.source_url === recipe.sourceUrl));
+      if (same) throw new Error(`"${same.title}" is already in the library. Pass allow_duplicate to add another.`);
+    }
+    // Only the columns the access token may write.
+    const { rating: _r, marked_cooked: _m, photo_count: _p, ...row } = fromRecipe(recipe, id);
+    const res = await db.from('recipes').insert(row);
+    if (res.error?.code === '42501') throw new Error('The database does not allow this yet: run migration 0004_claude_add_recipes.sql.');
+    check(res);
+    return json({ saved: { id: recipe.id, title: recipe.title } });
   });
 
   server.registerTool('log_cook', {
