@@ -132,7 +132,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   return (
     <main>
       <nav className="tabs">
-        <span className="brand">Second Helping</span>
+        <span className="brand">Simmer &amp; Fig</span>
         {TABS.map((t) => <button key={t} aria-current={view === t ? 'page' : undefined} onClick={() => { setView(t); window.scrollTo(0, 0); }}><Icon name={TAB_NAME[t]} />{TAB_NAME[t]}</button>)}
       </nav>
       {view === 'Library' && <header className="library-head">

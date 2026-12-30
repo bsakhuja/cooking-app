@@ -38,7 +38,7 @@ export default function SignIn({ db }: { db: SupabaseClient }) {
         if (error) throw error;
         localStorage.removeItem(SENT);
       })}>
-        <h1>Second Helping</h1>
+        <h1>Simmer &amp; Fig</h1>
         <input name="email" type="email" autoComplete="username" placeholder="Email" defaultValue={sentTo || pending()} required />
         <input name="password" type="password" autoComplete="current-password" placeholder="Password" required />
         <button className="primary" disabled={busy}>Sign in</button>
@@ -73,7 +73,7 @@ export default function SignIn({ db }: { db: SupabaseClient }) {
       localStorage.setItem(SENT, JSON.stringify({ email, at: Date.now() }));
       setSentTo(email);
     })}>
-      <h1>Second Helping</h1>
+      <h1>Simmer &amp; Fig</h1>
       <input name="email" type="email" placeholder="Email" defaultValue={pending()} required />
       <button className="primary" disabled={busy}>Email me a sign-in link</button>
       {passwordInstead}

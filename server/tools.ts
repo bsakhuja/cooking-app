@@ -53,7 +53,7 @@ const json = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSO
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export function buildServer(db: SupabaseClient): McpServer {
-  const server = new McpServer({ name: 'cooking-app', version: '1.0.0' }, {
+  const server = new McpServer({ name: 'simmer-and-fig', title: 'Simmer & Fig', version: '1.0.0' }, {
     instructions:
       'Meal planning for one household. To plan a week: call get_week, then search_recipes (dinners_only) and ' +
       'get_recipe to check ingredients against the dietary rules, then save_draft_week. Honor avoid words and ' +
