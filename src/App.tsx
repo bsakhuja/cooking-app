@@ -5,7 +5,7 @@ import { useStore } from './store';
 import { CookMode, IngredientList } from './CookMode';
 import { cookSteps } from './core/cook';
 import { shrink } from './data/photos';
-import { AddPhoto, Photos } from './Photos';
+import { Photos } from './Photos';
 import type { Remote } from './data/supabase';
 import { WeekView } from './Week';
 import { SettingsForm } from './SettingsForm';
@@ -151,10 +151,9 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         <aside onClick={() => setOpen(null)}>
           <div onClick={(e) => e.stopPropagation()}>
             <h3>{open.title}</h3>
-            {open.photoCount ? <Photos key={open.id} store={st.photos} recipeId={open.id} count={open.photoCount} /> : null}
-            <AddPhoto
-              key={`add-${open.id}`} store={st.photos} recipeId={open.id} count={open.photoCount ?? 0}
-              onAdded={async (n) => {
+            <Photos
+              key={open.id} store={st.photos} recipeId={open.id} count={open.photoCount ?? 0}
+              onCount={async (n) => {
                 await st.addPhotoCounts(new Map([[open.id, n]]));
                 setOpen((o) => (o?.id === open.id ? { ...o, photoCount: n } : o));
               }}
