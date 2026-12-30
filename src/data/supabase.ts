@@ -102,6 +102,29 @@ export function remote(db: SupabaseClient, household: string) {
     async markCooked(id: string, cooked: boolean) {
       check(await db.from('recipes').update({ marked_cooked: cooked }).eq('household_id', household).eq('id', id));
     },
+    household: {
+      async load() {
+        const me = (await db.auth.getSession()).data.session?.user.id;
+        const [members, invites] = await Promise.all([
+          db.from('household_members').select('user_id, person_name, is_owner').eq('household_id', household).order('person_name').then(check),
+          db.from('household_invites').select('email, person_name').eq('household_id', household).order('person_name').then(check),
+        ]) as [{ user_id: string; person_name: string; is_owner: boolean }[], { email: string; person_name: string }[]];
+        return {
+          members: members.map((m) => ({ id: m.user_id, name: m.person_name, owner: m.is_owner, me: m.user_id === me })),
+          invites: invites.map((i) => ({ email: i.email, name: i.person_name })),
+        };
+      },
+      async invite(email: string, person_name: string) {
+        const { error } = await db.from('household_invites').insert({ household_id: household, email, person_name });
+        if (error) throw new Error(error.code === '23505' ? 'That email is already invited.' : error.message);
+      },
+      async cancelInvite(email: string) {
+        check(await db.from('household_invites').delete().eq('household_id', household).eq('email', email));
+      },
+      async remove(member: string) {
+        check(await db.rpc('remove_member', { member }));
+      },
+    },
     async addToken(hash: string) {
       check(await db.from('access_tokens').insert({ token_hash: hash, household_id: household }));
     },

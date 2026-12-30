@@ -18,8 +18,19 @@ off tags; those choices are stored in the household settings.
 2. Authentication > URL Configuration: set the Site URL to where the app is hosted.
 3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), locally or in Vercel.
 
+4. Sign-in email: Supabase's built-in sender only reaches the project team and sends 2 an hour, so set up
+   Authentication > Emails > SMTP Settings. Then add `{{ .Token }}` to the "Magic link" and "Confirm signup"
+   templates so people can type the code where a link would open in the wrong browser.
+   "Use a password instead" needs no email; set a password for a user in the SQL editor.
+
 The first person to sign in creates the household. To add a second person, insert their lowercase email into
 `household_invites`; they join when they first sign in. Cook-mode timers do not yet alert with sound.
+
+## Household members
+With `supabase/migrations/0006_household_members.sql` run, no SQL is needed to add people: the household's creator
+owns it and adds them under Settings, Household, by name and email. They join when they sign in with that address
+(no invite email is sent, and new sign-ups must be allowed in Supabase). The owner can remove people and others can
+leave; the owner cannot be removed.
 
 ## Adding recipes
 "Add recipe" takes typed text or a link. Links are fetched by `api/import.ts` for signed-in users and read from the
