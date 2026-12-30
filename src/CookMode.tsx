@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { createAlarm } from './alarm';
 import { cookSteps, findTimers, formatDuration } from './core/cook';
 import { ingredientsForStep } from './core/step-ingredients';
-import { convertText, displayQuantity, usesUsUnits, type Units } from './core/units';
+import { byWeight, convertText, displayQuantity, usesUsUnits, type Units } from './core/units';
 import { UnitSelect } from './UnitSelect';
 import type { Ingredient, Recipe } from './core/types';
+
+export const WeightNote = () => <p><small>≈ weights are estimates from King Arthur Baking’s weight chart. Amounts without one are left as written.</small></p>;
 
 export function IngredientList({ items, factor = 1, units }: { items: Ingredient[]; factor?: number; units: Units }) {
   return (
@@ -114,6 +116,7 @@ export function CookMode({ recipe, units, onUnits, onClose, onDone }: CookProps)
                   </li>
                 ))}
               </ul>
+              {byWeight(units) && <WeightNote />}
             </div>
           )}
           <div className="starts">
@@ -156,6 +159,7 @@ export function CookMode({ recipe, units, onUnits, onClose, onDone }: CookProps)
         <details open={wide}>
           <summary>All ingredients ({recipe.ingredients.length})</summary>
           <IngredientList items={recipe.ingredients} factor={factor} units={units} />
+          {byWeight(units) && <WeightNote />}
         </details>
       </div>
       <div className="nav">

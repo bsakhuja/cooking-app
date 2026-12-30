@@ -3,7 +3,7 @@ import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { allTags, autoTags } from './core/tags';
 import { useStore } from './store';
-import { CookMode, IngredientList } from './CookMode';
+import { CookMode, IngredientList, WeightNote } from './CookMode';
 import { cookSteps } from './core/cook';
 import { shrink } from './data/photos';
 import { Photos } from './Photos';
@@ -15,7 +15,7 @@ import { Groceries } from './Groceries';
 import { AddRecipe } from './AddRecipe';
 import { CookHistory, HistoryView, RatePrompt, type Rating } from './History';
 import { draftFromHash } from './core/recipe-page';
-import { convertText, usesUsUnits } from './core/units';
+import { byWeight, convertText, usesUsUnits } from './core/units';
 import { UnitSelect, useUnits } from './UnitSelect';
 import { forgetThumb, Icon, Thumb, type IconName } from './ui';
 
@@ -219,6 +219,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
             <div className="recipe-text">
               <div className="step-head"><h4>Ingredients</h4><UnitSelect units={units} onChange={setUnits} /></div>
               <IngredientList items={open.ingredients} units={units} />
+              {byWeight(units) && <WeightNote />}
               <h4>Steps</h4>
               <ol className="steps">{cookSteps(open.steps).map((x, n) => <li key={n}>{x.section && x.section !== cookSteps(open.steps)[n - 1]?.section && <b>{x.section}<br /></b>}{convertText(x.text, units, usesUsUnits([...open.ingredients.map((i) => i.quantity), ...open.steps]))}</li>)}</ol>
               {open.notes && <><h4>Notes</h4><p>{open.notes}</p></>}
