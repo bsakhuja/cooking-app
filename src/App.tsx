@@ -10,10 +10,11 @@ import type { Remote } from './data/supabase';
 import { WeekView } from './Week';
 import { SettingsForm } from './SettingsForm';
 import { Connect } from './Connect';
+import { Groceries } from './Groceries';
 import { AddRecipe } from './AddRecipe';
 import { draftFromHash } from './core/recipe-page';
 
-const TABS = ['Library', 'Week', 'Settings'] as const;
+const TABS = ['Library', 'Week', 'Groceries', 'Settings'] as const;
 // Read once at load: the "Save recipe" bookmark hands the recipe over in the address.
 const bookmarked = draftFromHash(location.hash);
 
@@ -128,6 +129,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {st.error && <p className="msg">{st.error}</p>}
       {st.loading && <p>Loading recipes…</p>}
       {!st.loading && view === 'Week' && <WeekView st={st} onOpen={setOpen} />}
+      {!st.loading && view === 'Groceries' && <Groceries st={st} store={api?.grocery} />}
       {!st.loading && view === 'Settings' && <SettingsForm settings={st.settings} onSave={st.saveSettings} />}
       {!st.loading && view === 'Settings' && api && <Connect addToken={api.addToken} revokeTokens={api.revokeTokens} />}
       {!st.loading && view === 'Library' && <>

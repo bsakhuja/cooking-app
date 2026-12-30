@@ -5,7 +5,7 @@ const FRACTIONS: Record<string, number> = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 
 const NUM = String.raw`(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?(?:\s*[½⅓⅔¼¾⅛])?|[½⅓⅔¼¾⅛])`;
 export const LEADING = new RegExp(`^\\s*(${NUM})(?:(\\s*(?:-|–|to)\\s*)(${NUM}))?`);
 
-function toNumber(s: string): number {
+export function toNumber(s: string): number {
   return s
     .replace(/[½⅓⅔¼¾⅛]/g, (c) => ` ${FRACTIONS[c]}`)
     .trim()

@@ -13,6 +13,8 @@ export interface Settings {
   avoid: string[]; // words that rule a recipe out; a text match, not a dietary guarantee
   location: string;
   notDinner: string[]; // recipe ids the user marked as never a dinner
+  servings?: number; // portions to cook per dinner; the grocery list scales to this, unset means as written
+  staples?: string[]; // pantry items the grocery list hides; unset means the defaults
 }
 
 export const DEFAULT_SETTINGS: Settings = {
