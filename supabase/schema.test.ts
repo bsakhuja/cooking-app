@@ -32,7 +32,7 @@ beforeAll(async () => {
     grant select, insert, update, delete on storage.objects to authenticated;
     insert into auth.users values ('${A}'), ('${B}'), ('${C}');
   `);
-  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql'])
+  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0005_grocery.sql'])
     await db.exec(readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
   await as(A, 'a@example.com');
   home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
@@ -89,5 +89,19 @@ describe('row level security', () => {
     expect(await count('recipes')).toBe(0);
     await expect(db.query('select * from grocery_items')).rejects.toThrow(/permission denied/);
     await expect(db.query(`select create_household('x','y')`)).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('grocery check-offs', () => {
+  it('are one row per item and week, private to the household', async () => {
+    const tick = `insert into grocery_items (household_id, week_start, item_key, name, checked) values ('${home}', '2027-01-04', 'egg', 'eggs', true)
+      on conflict (household_id, week_start, item_key) do update set checked = excluded.checked`;
+    await as(A, 'a@example.com');
+    await db.exec(tick);
+    await db.exec(tick);
+    expect(await count('grocery_items')).toBe(1);
+    await as(C, 'c@example.com');
+    expect(await count('grocery_items')).toBe(0);
+    await expect(db.exec(tick)).rejects.toThrow(/row-level security/);
   });
 });

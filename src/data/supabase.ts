@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_SETTINGS, type Settings, type Week } from '../core/planner';
 import type { CookLogEntry, PlanSlot, Recipe } from '../core/types';
+import { remoteGrocery } from './grocery';
 import { toLog, toRecipe, toSlot, toWeek, fromLog, fromRecipe, fromWeek } from './rows';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -57,6 +58,7 @@ export function remote(db: SupabaseClient, household: string) {
     async addLog(e: CookLogEntry) {
       check(await db.from('cook_log').insert(fromLog(e, household)));
     },
+    grocery: remoteGrocery(db, household),
     photos: {
       async put(recipeId: string, n: number, photo: Blob) {
         check(await db.storage.from('photos').upload(`${household}/${recipeId}/${n}.jpg`, photo, { upsert: true, contentType: 'image/jpeg' }));

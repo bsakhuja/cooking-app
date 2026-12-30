@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DEFAULT_STAPLES } from './core/grocery';
 import type { Settings } from './core/planner';
 
 const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
@@ -20,6 +21,8 @@ export function SettingsForm({ settings, onSave }: { settings: Settings; onSave:
         proteins: list(String(f.get('proteins'))),
         avoid: list(String(f.get('avoid'))),
         location: String(f.get('location')).trim(),
+        servings: Number(f.get('servings')) || undefined,
+        staples: list(String(f.get('staples'))),
       });
       setSaved(true);
     }}>
@@ -31,6 +34,9 @@ export function SettingsForm({ settings, onSave }: { settings: Settings; onSave:
       <label>Words to avoid, comma separated<input name="avoid" defaultValue={settings.avoid.join(', ')} /></label>
       <small>This only matches words in titles, tags and ingredients. Check recipes yourself for dietary needs.</small>
       <label>Location (for the AI planner later)<input name="location" defaultValue={settings.location} /></label>
+      <h2>Grocery list</h2>
+      <label>Servings to cook per dinner (blank keeps each recipe as written)<input name="servings" type="number" min={1} max={50} defaultValue={settings.servings ?? ''} /></label>
+      <label>Pantry staples to hide, comma separated<input key={String(settings.staples)} name="staples" defaultValue={(settings.staples ?? DEFAULT_STAPLES).join(', ')} /></label>
       <button>Save</button>{saved && <span> Saved</span>}
       {settings.notDinner.length > 0 && (
         <button type="button" onClick={() => onSave({ ...settings, notDinner: [] })}>Allow all {settings.notDinner.length} "not a dinner" recipes again</button>
