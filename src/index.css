@@ -54,10 +54,19 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pills span{background:var(--soft);border-radius:999px;padding:3px 12px;font-size:.85rem;font-weight:600}
 .pills span.auto{background:none;border:1px dashed currentColor;font-weight:500}
-.photos figure{position:relative;margin:0 0 10px}
-.photo{display:block;width:100%;max-height:50vh;object-fit:cover;border-radius:22px}
-.photos figure button{position:absolute;right:10px;bottom:10px;background:#fff;min-height:36px;padding:4px 14px;font-size:.85rem}
-.photos figure button:nth-of-type(2){right:auto;left:10px}
+.carousel{position:relative;margin:0 0 10px}
+.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:22px}
+.slides::-webkit-scrollbar{display:none}
+.slides:focus-visible{outline-offset:-3px}
+.photo{display:block;flex:0 0 100%;min-width:0;width:100%;max-height:50vh;object-fit:cover;scroll-snap-align:start;scroll-snap-stop:always}
+.slides.many .photo{aspect-ratio:4/3}
+.carousel button,.carousel .count{position:absolute;background:#fff}
+.carousel .remove,.carousel .keep{right:10px;bottom:10px;min-height:36px;padding:4px 14px;font-size:.85rem}
+.carousel .keep{right:auto;left:10px}
+.carousel .arrow{top:50%;translate:0 -50%;width:44px;padding:0;font-size:1.5rem;line-height:1}
+.carousel .arrow:disabled{display:none}
+.carousel .prev{left:10px}.carousel .next{right:10px}
+.carousel .count{left:10px;top:10px;border-radius:999px;padding:4px 12px;font-size:.8rem;font-weight:700}
 fieldset{border:1px solid var(--line);border-radius:18px;margin:16px 0 0;padding:8px 14px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 legend{font-weight:700;padding:0 6px}
 .ingredients li{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
