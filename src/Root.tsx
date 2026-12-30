@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import App from './App';
 import SignIn from './SignIn';
 import { loadHousehold, remote, supabase } from './data/supabase';
+import { Loading } from './Loading';
 
 /** Local mode renders the app directly; with Supabase keys it requires sign-in and a household first. */
 export default function Root() {
@@ -33,7 +34,7 @@ function SignedIn() {
     try { await action(new FormData(e.currentTarget)); } catch (err) { setMsg((err as Error).message); }
   }
 
-  if (session === undefined) return <p>Loading…</p>;
+  if (session === undefined) return <Loading full />;
   if (!session) return <SignIn db={db} />;
   if (home === null)
     return (
@@ -49,6 +50,6 @@ function SignedIn() {
         <p>{msg}</p>
       </form>
     );
-  if (!home || !api) return <p>{msg || 'Loading…'}</p>;
+  if (!home || !api) return msg ? <p>{msg}</p> : <Loading full />;
   return <App key={home.id} api={api} people={home.people} />;
 }
