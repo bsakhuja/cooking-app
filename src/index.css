@@ -25,6 +25,7 @@ nav{display:flex;gap:8px;margin-bottom:12px}nav button[aria-current]{background:
 .slot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.slot span{flex:1 1 200px;cursor:pointer}
 .dim{color:#777}.out{font-size:.8rem;color:#777;justify-self:end}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
+.settings textarea{font:inherit;padding:6px 10px;border:1px solid #bbb;border-radius:6px}.actions input{flex:1}
 .settings{display:flex;flex-direction:column;gap:12px}.settings label{display:flex;flex-direction:column;gap:4px}
 .groceries li{display:flex;flex-direction:row;cursor:default;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee}
 .groceries label{flex:1;display:flex;gap:10px;align-items:center;cursor:pointer}

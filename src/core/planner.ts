@@ -35,10 +35,15 @@ export function addDays(date: string, n: number): string {
 export const weekStart = (date: string) => addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 export const weekDates = (start: string) => Array.from({ length: 7 }, (_, i) => addDays(start, i));
 
-/** Dinners planned before this week that were never cooked, oldest first. */
-export function carryOver(start: string, plan: PlanSlot[], log: CookLogEntry[]): string[] {
+const localToday = () => new Date().toLocaleDateString('en-CA'); // UTC on the server
+
+/**
+ * Dinners planned before this week that were never cooked, oldest first. A dinner dated today or later is
+ * still ahead, so drafting next week on a Saturday leaves this weekend alone.
+ */
+export function carryOver(start: string, plan: PlanSlot[], log: CookLogEntry[], today = localToday()): string[] {
   const unmade = plan
-    .filter((s) => s.date < start && !log.some((e) => e.recipeId === s.recipeId && e.date >= s.date))
+    .filter((s) => s.date < start && s.date < today && !log.some((e) => e.recipeId === s.recipeId && e.date >= s.date))
     .sort((a, b) => a.date.localeCompare(b.date));
   return [...new Set(unmade.map((s) => s.recipeId))];
 }
@@ -82,6 +87,7 @@ export interface PlanInput {
   settings: Settings;
   week: Week;
   random?: () => number;
+  today?: string;
 }
 
 interface Candidate { recipe: Recipe; isNew: boolean; protein?: string; score: number; reason: string }
@@ -127,8 +133,10 @@ export function cookingNights(start: string, settings: Settings, week: Week): st
 export function draftWeek(input: PlanInput): DraftSlot[] {
   const nights = cookingNights(input.start, input.settings, input.week);
   const byId = new Map(input.recipes.map((r) => [r.id, r]));
-  const carried = carryOver(input.start, input.plan, input.log).filter((id) => byId.has(id)).slice(0, nights.length);
-  const taken = new Set(carried);
+  const today = input.today ?? localToday();
+  const carried = carryOver(input.start, input.plan, input.log, today).filter((id) => byId.has(id)).slice(0, nights.length);
+  const ahead = input.plan.filter((s) => s.date >= today && s.date < input.start).map((s) => s.recipeId);
+  const taken = new Set([...carried, ...ahead]);
   const proteins = carried.map((id) => proteinOf(byId.get(id)!, input.settings));
   const slots: DraftSlot[] = carried.map((recipeId, i) => ({ date: nights[i], recipeId, reason: 'Carried over, not made yet' }));
   const pool = candidates(input, taken);
@@ -161,15 +169,15 @@ export function swapSlot(input: PlanInput, draft: DraftSlot[], date: string): Dr
 const key = (s: PlanSlot) => `${s.date}|${s.meal}|${s.recipeId}`;
 
 /** What approving a draft changes: this week's dinners are replaced and carried-over slots move forward. */
-export function approve(start: string, draft: DraftSlot[], plan: PlanSlot[], log: CookLogEntry[]) {
+export function approve(start: string, draft: DraftSlot[], plan: PlanSlot[], log: CookLogEntry[], today = localToday()) {
   const dates = new Set(weekDates(start));
-  const carried = new Set(carryOver(start, plan, log));
+  const carried = new Set(carryOver(start, plan, log, today));
   const added: PlanSlot[] = draft.map((s) => ({ date: s.date, meal: 'dinner', recipeId: s.recipeId }));
   const keep = new Set(added.map(key));
   // A dinner already cooked this week stays on record even if the new draft leaves it out.
   const cooked = (s: PlanSlot) => log.some((e) => e.recipeId === s.recipeId && e.date >= s.date);
   const removed = plan.filter((s) => !keep.has(key(s)) &&
-    ((dates.has(s.date) && s.meal === 'dinner' && !cooked(s)) || (s.date < start && carried.has(s.recipeId) && !cooked(s))));
+    ((dates.has(s.date) && s.meal === 'dinner' && !cooked(s)) || (s.date < start && s.date < today && carried.has(s.recipeId) && !cooked(s))));
   const gone = new Set(removed.map(key));
   const next = [...plan.filter((s) => !gone.has(key(s)) && !keep.has(key(s))), ...added];
   return { next, added, removed };
