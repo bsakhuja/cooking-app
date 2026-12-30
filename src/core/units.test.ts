@@ -53,3 +53,33 @@ it('formats timer lengths', () => {
   expect(formatDuration(5400)).toBe('1 hr 30 min');
   expect(formatDuration(45)).toBe('45 sec');
 });
+
+describe('by weight', () => {
+  const g = (q: string, name: string, factor = 1) => displayQuantity(q, name, factor, 'grams');
+  const oz = (q: string, name: string) => displayQuantity(q, name, 1, 'ounces');
+  it('weighs cups and spoons of known ingredients, marked as estimates', () => {
+    expect(g('2 cups', 'all-purpose flour')).toBe('≈ 240 g');
+    expect(g('1 cup', 'light brown sugar, packed', 2)).toBe('≈ 425 g');
+    expect(g('4 tbsp', 'unsalted butter, melted')).toBe('≈ 55 g');
+    expect(g('2 tsp', 'baking powder')).toBe('≈ 8 g');
+    expect(g('½ cup', 'finely chopped yellow onion')).toBe('≈ 70 g');
+    expect(g('1-2 cups', 'whole milk')).toBe('≈ 225–455 g');
+    expect(oz('1 cup', 'granulated sugar')).toBe('≈ 7 oz');
+  });
+  it('keeps the written amount where there is no figure or it is unclear which', () => {
+    for (const name of ['toasted sesame oil', 'almond milk', 'ghee or olive oil', 'shredded coconut, sweetened or unsweetened',
+      'cooked rice', 'kosher salt', 'yellow onion', 'apple cider', 'coconut sugar', 'rice vinegar']) {
+      expect(g('1 cup', name), name).toBe('1 cup');
+    }
+    expect(oz('1 tsp', 'baking soda')).toBe('1 tsp');
+    expect(g('1 cup plus 2 tbsp', 'flour')).toBe('1 cup plus 2 tbsp');
+  });
+  it('prefers the recipe’s own weight, and converts weights exactly', () => {
+    expect(g('1 cup', 'raw pistachios (130 g)')).toBe('130 g');
+    expect(g('2 lb', 'carrots')).toBe('910 g');
+    expect(oz('200 g', 'sugar')).toBe('7 oz');
+  });
+  it('leaves volumes in step text alone and still converts temperatures', () => {
+    expect(convertText('Add 1 cup stock and 1 lb beef; heat to 350 degrees.', 'grams')).toBe('Add 1 cup stock and 450 g beef; heat to 175°C.');
+  });
+});
