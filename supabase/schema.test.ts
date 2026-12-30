@@ -32,7 +32,7 @@ beforeAll(async () => {
     grant select, insert, update, delete on storage.objects to authenticated;
     insert into auth.users values ('${A}'), ('${B}'), ('${C}');
   `);
-  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql'])
+  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql'])
     await db.exec(readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
   await as(A, 'a@example.com');
   home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
@@ -80,6 +80,10 @@ describe('row level security', () => {
     await db.exec(`insert into plan_weeks (household_id, start_date, approved) values ('${home}', '2027-01-04', false)`);
     await expect(db.exec(`update plan_weeks set approved = true`)).rejects.toThrow(/row-level security/);
     await expect(db.exec(`update recipes set title = 'x'`)).rejects.toThrow(/permission denied/);
+    await db.exec(`insert into recipes (household_id, id, title) values ('${home}', 'r2', 'Stew')`);
+    await expect(db.exec(`insert into recipes (household_id, id, title) values ('00000000-0000-0000-0000-0000000000ff', 'r3', 'X')`)).rejects.toThrow(/row-level security/);
+    await expect(db.exec(`insert into recipes (household_id, id, title, rating) values ('${home}', 'r3', 'X', 5)`)).rejects.toThrow(/permission denied/);
+    await expect(db.exec(`delete from recipes`)).rejects.toThrow(/permission denied/);
     await expect(db.exec(`insert into plan_slots values ('${home}', '2027-01-04', 'dinner', 'r1')`)).rejects.toThrow(/permission denied/);
     await expect(db.query('select * from access_tokens')).rejects.toThrow(/permission denied/);
     await db.exec(`reset request.headers`);

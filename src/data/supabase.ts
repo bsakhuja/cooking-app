@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_SETTINGS, type Settings, type Week } from '../core/planner';
+import type { Draft } from '../core/draft';
 import type { CookLogEntry, PlanSlot, Recipe } from '../core/types';
 import { toLog, toRecipe, toSlot, toWeek, fromLog, fromRecipe, fromWeek } from './rows';
 
@@ -53,6 +54,16 @@ export function remote(db: SupabaseClient, household: string) {
     async addRecipes(list: Recipe[]) {
       for (let i = 0; i < list.length; i += 200)
         check(await db.from('recipes').upsert(list.slice(i, i + 200).map((r) => fromRecipe(r, household))));
+    },
+    async importUrl(url: string): Promise<Draft> {
+      const token = (await db.auth.getSession()).data.session?.access_token;
+      const res = await fetch('/api/import', {
+        method: 'POST', body: JSON.stringify({ url }),
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      });
+      const out = await res.json().catch(() => ({})) as { draft?: Draft; error?: string };
+      if (!out.draft) throw new Error(out.error ?? `Import failed (${res.status}).`);
+      return out.draft;
     },
     async addLog(e: CookLogEntry) {
       check(await db.from('cook_log').insert(fromLog(e, household)));

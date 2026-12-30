@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { recipeStatus, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { useStore } from './store';
@@ -10,8 +10,12 @@ import type { Remote } from './data/supabase';
 import { WeekView } from './Week';
 import { SettingsForm } from './SettingsForm';
 import { Connect } from './Connect';
+import { AddRecipe } from './AddRecipe';
+import { draftFromHash } from './core/recipe-page';
 
 const TABS = ['Library', 'Week', 'Settings'] as const;
+// Read once at load: the "Save recipe" bookmark hands the recipe over in the address.
+const bookmarked = draftFromHash(location.hash);
 
 export default function App({ api, people }: { api?: Remote; people?: string[] }) {
   const st = useStore(api, people);
@@ -22,6 +26,12 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
   const [view, setView] = useState<(typeof TABS)[number]>('Library');
+  const [adding, setAdding] = useState(!!bookmarked);
+  const [prefill, setPrefill] = useState(bookmarked);
+  useEffect(() => {
+    if (bookmarked) history.replaceState(null, '', location.pathname);
+  }, []);
+  const closeAdd = () => { setAdding(false); setPrefill(null); };
 
   const tags = useMemo(() => [...new Set(st.recipes.flatMap((r) => r.tags))].sort(), [st.recipes]);
   const groups = useMemo(() => {
@@ -110,6 +120,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           <option value="">All tags</option>
           {tags.map((t) => <option key={t}>{t}</option>)}
         </select>
+        {!st.loading && <button onClick={() => setAdding(true)}>Add recipe</button>}
         {!st.loading && !busy && <label className="btn">Import from Crouton<input type="file" multiple accept=".json,.crumb,application/json" hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>}
         {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
       </header>}
@@ -155,6 +166,10 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           </div>
         </aside>
       )}
+      {adding && !st.loading && <AddRecipe
+        initial={prefill} existing={st.recipes} importUrl={api?.importUrl} onClose={closeAdd}
+        onSave={async (r) => { await st.addRecipe(r); closeAdd(); setOpen(r); }}
+      />}
       {cooking && <CookMode recipe={cooking} onClose={() => setCooking(null)} />}
     </main>
   );
