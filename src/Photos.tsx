@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { removePhoto, shrinkBlob, type PhotoStore } from './data/photos';
 
 interface Props {
@@ -8,12 +8,45 @@ interface Props {
   onCount: (count: number) => Promise<void>;
 }
 
-/** A recipe's pictures, each removable, plus a button to add one after them. */
+/** A recipe's pictures, swiped or clicked through, each removable, plus a button to add one after them. */
 export function Photos({ store, recipeId, count, onCount }: Props) {
   const [shown, setShown] = useState<{ n: number; url: string }[]>([]);
   const [busy, setBusy] = useState('');
   const [confirming, setConfirming] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [at, setAt] = useState(0); // the photo in view
+  const slides = useRef<HTMLDivElement>(null);
+  const current = shown[Math.min(at, shown.length - 1)];
+  const many = shown.length > 1;
+
+  // The photos are reloaded after an add or remove, so scroll back to where we were.
+  useLayoutEffect(() => {
+    const el = slides.current;
+    if (el) el.scrollLeft = Math.min(at, shown.length - 1) * el.clientWidth;
+    // Only on reload: while swiping, the scroll position is what sets `at`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+
+  const go = (i: number) => {
+    const el = slides.current;
+    if (!el) return;
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: Math.max(0, Math.min(i, shown.length - 1)) * el.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+  };
+  const onScroll = () => {
+    const el = slides.current;
+    if (!el?.clientWidth) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (i === at) return;
+    setAt(i);
+    setConfirming(null);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    if (!step || !many) return;
+    e.preventDefault();
+    go(at + step);
+  };
 
   useEffect(() => {
     if (busy) return; // files are being renumbered
@@ -48,19 +81,27 @@ export function Photos({ store, recipeId, count, onCount }: Props) {
   const add = (file: File) => run('add', 'Photo not added', async () => {
     await store.put(recipeId, count, await shrinkBlob(file));
     await onCount(count + 1);
+    setAt(count); // show the new one
   });
   const remove = (n: number) => run('remove', 'Photo not removed', () => removePhoto(store, recipeId, n, count, onCount));
 
   return (
     <>
-      {shown.map((p) => (
-        <figure key={p.url}>
-          <img className="photo" src={p.url} alt="" />
-          {confirming === p.n
-            ? <><button onClick={() => remove(p.n)}>Delete this photo</button>{' '}<button onClick={() => setConfirming(null)}>Keep it</button></>
-            : <button onClick={() => setConfirming(p.n)}>Remove photo</button>}
-        </figure>
-      ))}
+      {current && (
+        <div className="carousel" role="group" aria-roledescription="carousel" aria-label="Recipe photos" onKeyDown={onKeyDown}>
+          <div className={many ? 'slides many' : 'slides'} ref={slides} onScroll={onScroll} tabIndex={many ? 0 : undefined}>
+            {shown.map((p, i) => <img key={p.url} className="photo" src={p.url} alt={`Photo ${i + 1} of ${shown.length}`} draggable={false} />)}
+          </div>
+          {many && <>
+            <button className="arrow prev" aria-label="Previous photo" disabled={at <= 0} onClick={() => go(at - 1)}>‹</button>
+            <button className="arrow next" aria-label="Next photo" disabled={at >= shown.length - 1} onClick={() => go(at + 1)}>›</button>
+            <span className="count" aria-live="polite">{Math.min(at, shown.length - 1) + 1} / {shown.length}</span>
+          </>}
+          {confirming === current.n
+            ? <><button className="keep" onClick={() => setConfirming(null)}>Keep it</button><button className="remove" onClick={() => remove(current.n)}>Delete this photo</button></>
+            : <button className="remove" onClick={() => setConfirming(current.n)}>Remove photo</button>}
+        </div>
+      )}
       {busy === 'remove' && <p>Removing photo…</p>}
       <label className="btn">{busy === 'add' ? 'Adding photo…' : 'Add photo'}
         <input type="file" accept="image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) add(f); }} />
