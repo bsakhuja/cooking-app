@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AUTO_NOTE, dueCooks, handledThrough } from './core/autolog';
+import { AUTO_NOTE, dueCooks, handledThrough, historyEdit } from './core/autolog';
 import { parseCrouton, type ImportResult } from './core/crouton';
-import { approve, DEFAULT_SETTINGS, type Settings, type Week } from './core/planner';
+import { approve, DEFAULT_SETTINGS, editDraft, EMPTY_WEEK, weekStart, type DraftSlot, type Settings, type Week } from './core/planner';
 import type { TagRules } from './core/tags';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './core/sample';
 import type { CookLogEntry, PlanSlot, Recipe } from './core/types';
@@ -138,6 +138,45 @@ export function useStore(remote?: Remote, people?: string[]) {
       setS((p) => ({ ...p, plan: next, weeks: { ...p.weeks, [start]: done } }));
       // The draft is cleared only after the plan is saved, so a failure leaves it there to approve again.
       save(remote?.replaceSlots(added, removed).then(() => remote.saveWeek(start, done, true)));
+    },
+    /**
+     * Changes one dinner on a day, in the week's draft if it has one and otherwise in the plan itself.
+     * Give `from` and `to` to replace, only `to` to add, only `from` to remove.
+     */
+    editDinner(date: string, from?: string, to?: DraftSlot) {
+      if (from === to?.recipeId) return;
+      const start = weekStart(date);
+      const week = s.weeks[start] ?? EMPTY_WEEK;
+      // A night with something to cook is no longer a night out.
+      const home = to ? week.dinnersOut.filter((d) => d !== date) : week.dinnersOut;
+      const next = { ...week, dinnersOut: home, draft: week.draft && editDraft(week.draft, date, from, to) };
+      const weekChanged = !!week.draft || home.length !== week.dinnersOut.length;
+      if (weekChanged) {
+        setS((p) => ({ ...p, weeks: { ...p.weeks, [start]: next } }));
+        save(remote?.saveWeek(start, next));
+      }
+      if (week.draft) return;
+
+      const added: PlanSlot[] = to ? [{ date, meal: 'dinner', recipeId: to.recipeId }] : [];
+      const removed = s.plan.filter((x) => x.date === date && x.meal === 'dinner' && x.recipeId === from);
+      const { drop, add } = historyEdit(date, from, to?.recipeId, s.log, s.settings, today());
+      const gone = new Set(drop.map((e) => e.id));
+      const due = add && { ...add, ratings: {}, notes: AUTO_NOTE };
+      setS((p) => ({
+        ...p,
+        plan: [...p.plan.filter((x) => !removed.includes(x)), ...added],
+        log: p.log.filter((e) => !gone.has(e.id)),
+      }));
+      const addLog = async () => {
+        if (!due) return;
+        const logged = remote ? await remote.addAutoLog([due]) : [{ ...due, id: crypto.randomUUID() }];
+        setS((p) => ({ ...p, log: [...p.log, ...logged] }));
+      };
+      save((async () => {
+        await remote?.replaceSlots(added, removed);
+        await Promise.all(drop.map((e) => remote?.removeLog(e.id)));
+        await addLog();
+      })());
     },
     togglePlan(id: string) {
       const on = s.plan.some((x) => x.recipeId === id);

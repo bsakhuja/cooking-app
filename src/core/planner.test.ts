@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approve, carryOver, cookingNights, DEFAULT_SETTINGS, draftWeek, EMPTY_WEEK, isDinner, swapSlot, weekStart, type PlanInput } from './planner.js';
+import { editDraft, approve, carryOver, cookingNights, DEFAULT_SETTINGS, draftWeek, EMPTY_WEEK, isDinner, swapSlot, weekStart, type PlanInput } from './planner.js';
 import type { Recipe } from './types.js';
 
 const r = (id: string, title = `Dinner ${id}`, extra: Partial<Recipe> = {}): Recipe =>
@@ -55,5 +55,16 @@ describe('planner', () => {
     const next = swapSlot(input(), draft, draft[1].date);
     expect(next[1].recipeId).not.toBe(draft[1].recipeId);
     expect(next.filter((s, i) => s.recipeId === draft[i].recipeId)).toHaveLength(3);
+  });
+});
+
+describe('editing a draft by hand', () => {
+  const slot = (date: string, recipeId: string) => ({ date, recipeId, reason: '' });
+  const draft = [slot('2026-12-28', 'a'), slot('2026-12-29', 'b')];
+
+  it('replaces, adds and removes one dinner', () => {
+    expect(editDraft(draft, '2026-12-28', 'a', slot('2026-12-28', 'c')).map((s) => s.recipeId)).toEqual(['c', 'b']);
+    expect(editDraft(draft, '2026-12-28', undefined, slot('2026-12-28', 'c')).map((s) => s.recipeId)).toEqual(['a', 'b', 'c']);
+    expect(editDraft(draft, '2026-12-29', 'b').map((s) => s.recipeId)).toEqual(['a']);
   });
 });

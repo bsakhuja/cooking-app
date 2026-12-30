@@ -26,3 +26,14 @@ export function handledThrough(settings: Settings, today: string): string {
   const from = settings.autoLoggedThrough;
   return from && from > yesterday ? from : yesterday;
 }
+
+/**
+ * History follows a hand edit to the plan. Taking a dinner off a day drops the entry the plan made for it, unless
+ * someone has rated it since. Putting one on a day that has passed counts it as cooked, like any planned dinner.
+ */
+export function historyEdit(date: string, from: string | undefined, to: string | undefined, log: CookLogEntry[], settings: Settings, today: string) {
+  const drop = log.filter((e) => e.recipeId === from && e.date === date && e.notes === AUTO_NOTE && !Object.keys(e.ratings).length);
+  const add = to && date < today && settings.autoLog !== false && !log.some((e) => e.recipeId === to && e.date === date)
+    ? { recipeId: to, date } : undefined;
+  return { drop, add };
+}

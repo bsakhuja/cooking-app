@@ -1,7 +1,7 @@
 # Simmer & Fig
 
 Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person ratings, cook mode
-(steps, timers, scaling, screen stays on), a rule-based weekly planner (draft, swap, approve, carry-over), Crouton importer (select all `.crumb` files; photos are shrunk to 1200px; re-running an import only fills gaps).
+(steps, timers, scaling, screen stays on), a rule-based weekly planner (draft, approve, carry-over; pick, change, add or remove dinners on any day), Crouton importer (select all `.crumb` files; photos are shrunk to 1200px; re-running an import only fills gaps).
 
     npm install && npm run dev     # run locally on sample data (localStorage)
     npm test                       # tests, including database access rules
