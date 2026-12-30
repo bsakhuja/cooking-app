@@ -13,8 +13,10 @@ import { Connect } from './Connect';
 import { Groceries } from './Groceries';
 import { AddRecipe } from './AddRecipe';
 import { draftFromHash } from './core/recipe-page';
+import { forgetThumb, Icon, Thumb, type IconName } from './ui';
 
 const TABS = ['Library', 'Week', 'Groceries', 'Settings'] as const;
+const TAB_NAME: Record<(typeof TABS)[number], IconName> = { Library: 'Recipes', Week: 'Week', Groceries: 'Groceries', Settings: 'Settings' };
 // Read once at load: the "Save recipe" bookmark hands the recipe over in the address.
 const bookmarked = draftFromHash(location.hash);
 
@@ -23,6 +25,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [cooking, setCooking] = useState<Recipe | null>(null);
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('');
+  const [only, setOnly] = useState<CookStatus | ''>('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
@@ -113,17 +116,26 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
 
   return (
     <main>
-      <nav>{TABS.map((t) => <button key={t} aria-current={view === t || undefined} onClick={() => setView(t)}>{t}</button>)}</nav>
-      {view === 'Library' && <header>
+      <nav className="tabs">
+        <span className="brand">Second Helping</span>
+        {TABS.map((t) => <button key={t} aria-current={view === t ? 'page' : undefined} onClick={() => { setView(t); window.scrollTo(0, 0); }}><Icon name={TAB_NAME[t]} />{TAB_NAME[t]}</button>)}
+      </nav>
+      {view === 'Library' && <header className="library-head">
         <h1>Recipes</h1>
-        <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={tag} onChange={(e) => setTag(e.target.value)}>
-          <option value="">All tags</option>
-          {tags.map((t) => <option key={t}>{t}</option>)}
-        </select>
-        {!st.loading && <button onClick={() => setAdding(true)}>Add recipe</button>}
-        {!st.loading && !busy && <label className="btn">Import from Crouton<input type="file" multiple accept=".json,.crumb,application/json" hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>}
-        {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
+        {!st.loading && <button className="primary add" onClick={() => setAdding(true)}>Add recipe</button>}
+        <div className="head-actions">
+          {!st.loading && !busy && <label className="btn">Import from Crouton<input type="file" multiple accept=".json,.crumb,application/json" hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>}
+          {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
+        </div>
+        <input className="search" type="search" aria-label="Search recipes" placeholder={st.loading ? 'Search' : `Search ${st.recipes.length.toLocaleString()} recipes`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="chips">
+          <button aria-pressed={!only} onClick={() => setOnly('')}>All</button>
+          {STATUS_ORDER.map((s) => <button key={s} aria-pressed={only === s} onClick={() => setOnly(s)}>{STATUS_LABEL[s]}</button>)}
+          <select aria-label="Tag" value={tag} onChange={(e) => setTag(e.target.value)}>
+            <option value="">All tags</option>
+            {tags.map((t) => <option key={t}>{t}</option>)}
+          </select>
+        </div>
       </header>}
       {msg && <p className="msg">{msg}</p>}
       {st.error && <p className="msg">{st.error}</p>}
@@ -133,44 +145,63 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {!st.loading && view === 'Settings' && <SettingsForm settings={st.settings} onSave={st.saveSettings} />}
       {!st.loading && view === 'Settings' && api && <Connect addToken={api.addToken} revokeTokens={api.revokeTokens} />}
       {!st.loading && view === 'Library' && <>
-      {STATUS_ORDER.map((s) => (
-        <section key={s}>
-          <h2>{STATUS_LABEL[s]} <span>{groups[s].length}</span></h2>
-          <ul>
-            {groups[s].map((r) => (
-              <li key={r.id} onClick={() => setOpen(r)}>
-                <b>{r.title}</b>
-                <small>{[r.rating && `★ ${r.rating}`, r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...r.tags].filter(Boolean).join(' · ')}</small>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+        {STATUS_ORDER.filter((s) => !only || s === only).map((s) => (
+          <section key={s} className="shelf">
+            <h2>{STATUS_LABEL[s]} <span>{groups[s].length}</span></h2>
+            <ul className="grid">
+              {groups[s].map((r) => (
+                <li key={r.id}>
+                  <button className="card" onClick={() => setOpen(r)}>
+                    <span className="pic">
+                      <Thumb store={st.photos} id={r.id} title={r.title} count={r.photoCount} />
+                      {s === 'planned' ? <span className="badge hot">Planned</span> : r.rating ? <span className="badge">★ {r.rating}</span> : null}
+                    </span>
+                    <b>{r.title}</b>
+                    <small>{[r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...r.tags].filter(Boolean).join(' · ')}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </>}
       {open && (
-        <aside onClick={() => setOpen(null)}>
-          <div onClick={(e) => e.stopPropagation()}>
-            <h3>{open.title}</h3>
-            <Photos
-              key={open.id} store={st.photos} recipeId={open.id} count={open.photoCount ?? 0}
-              onCount={async (n) => {
-                await st.addPhotoCounts(new Map([[open.id, n]]));
-                setOpen((o) => (o?.id === open.id ? { ...o, photoCount: n } : o));
-              }}
-            />
-            <p>Status: {STATUS_LABEL[recipeStatus(open, st.log, st.plan)]}</p>
-            <button onClick={() => { setCooking(open); setOpen(null); }}>Start cooking</button>{' '}
-            <button onClick={() => st.togglePlan(open.id)}>{st.plan.some((p) => p.recipeId === open.id) ? 'Remove from plan' : 'Add to plan'}</button>{' '}
-            {open.markedCooked
-              ? <button onClick={() => { st.markCooked(open.id, false); setOpen({ ...open, markedCooked: false }); }}>Remove cooked mark</button>
-              : <button onClick={() => { st.markCooked(open.id, true); setOpen({ ...open, markedCooked: true }); }}>Mark cooked (before app)</button>}
-            <LogForm people={st.people} onSave={(ratings) => { st.logCook(open.id, ratings); setOpen(null); }} />
-            <h4>Ingredients</h4>
-            <IngredientList items={open.ingredients} />
-            <h4>Steps</h4>
-            <ol>{cookSteps(open.steps).map((x, n) => <li key={n}>{x.section && x.section !== cookSteps(open.steps)[n - 1]?.section && <b>{x.section}<br /></b>}{x.text}</li>)}</ol>
-            {open.notes && <><h4>Notes</h4><p>{open.notes}</p></>}
-            {open.sourceUrl && /^https?:/.test(open.sourceUrl) && <p><a href={open.sourceUrl} target="_blank" rel="noreferrer">Original recipe</a></p>}
+        <aside className="sheet" onClick={() => setOpen(null)}>
+          <div className="recipe" onClick={(e) => e.stopPropagation()}>
+            <button className="close" onClick={() => setOpen(null)}>Close</button>
+            <div className="recipe-main">
+              <div className="photos">
+                <Photos
+                  key={open.id} store={st.photos} recipeId={open.id} count={open.photoCount ?? 0}
+                  onCount={async (n) => {
+                    forgetThumb(st.photos, open.id);
+                    await st.addPhotoCounts(new Map([[open.id, n]]));
+                    setOpen((o) => (o?.id === open.id ? { ...o, photoCount: n } : o));
+                  }}
+                />
+              </div>
+              <h3>{open.title}</h3>
+              <p className="pills">
+                {[STATUS_LABEL[recipeStatus(open, st.log, st.plan)], open.totalMinutes && `${open.totalMinutes} min`, open.servings && `Serves ${open.servings}`, open.rating && `★ ${open.rating}`, ...open.tags]
+                  .filter(Boolean).map((x, n) => <span key={n}>{x}</span>)}
+              </p>
+              <div className="actions">
+                <button className="primary grow" onClick={() => { setCooking(open); setOpen(null); }}>Start cooking</button>
+                <button onClick={() => st.togglePlan(open.id)}>{st.plan.some((p) => p.recipeId === open.id) ? 'Remove from plan' : 'Add to plan'}</button>
+                {open.markedCooked
+                  ? <button onClick={() => { st.markCooked(open.id, false); setOpen({ ...open, markedCooked: false }); }}>Remove cooked mark</button>
+                  : <button onClick={() => { st.markCooked(open.id, true); setOpen({ ...open, markedCooked: true }); }}>Mark cooked (before app)</button>}
+              </div>
+              <LogForm people={st.people} onSave={(ratings) => { st.logCook(open.id, ratings); setOpen(null); }} />
+            </div>
+            <div className="recipe-text">
+              <h4>Ingredients</h4>
+              <IngredientList items={open.ingredients} />
+              <h4>Steps</h4>
+              <ol className="steps">{cookSteps(open.steps).map((x, n) => <li key={n}>{x.section && x.section !== cookSteps(open.steps)[n - 1]?.section && <b>{x.section}<br /></b>}{x.text}</li>)}</ol>
+              {open.notes && <><h4>Notes</h4><p>{open.notes}</p></>}
+              {open.sourceUrl && /^https?:/.test(open.sourceUrl) && <p><a href={open.sourceUrl} target="_blank" rel="noreferrer">Original recipe</a></p>}
+            </div>
           </div>
         </aside>
       )}
