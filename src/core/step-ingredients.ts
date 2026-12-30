@@ -2,7 +2,7 @@
  * Guesses which ingredients a step uses by matching words. It will sometimes miss or over-include,
  * so cook mode always keeps the full list one tap away.
  */
-import { itemName, singular } from './grocery.js';
+import { itemName, singular, withoutExtraAmount } from './grocery.js';
 import type { Ingredient } from './types.js';
 
 export interface StepIngredient {
@@ -30,7 +30,7 @@ const isHeading = (i: Ingredient) => !!i.section || (!i.quantity && /^for\b|:$/i
 
 /** The things one ingredient line names: "ghee or olive oil" is two. */
 function names(raw: string): string[][] {
-  const plain = raw.replace(/\([^)]*\)?/g, ' ').replace(/^\s*(optional|for garnish)\s*:/i, ' ').replace(/\b(plus|from|for)\b.*$/i, ' ');
+  const plain = withoutExtraAmount(raw).replace(/\([^)]*\)?/g, ' ').replace(/^\s*(optional|for garnish)\s*:/i, ' ').replace(/\b(plus|from|for)\b.*$/i, ' ');
   // Commas usually introduce preparation, but a short list ending in "or"/"and" names several things.
   const listed = /^[^,]+(,[^,]+)*\s+(or|and)\s+[^,]+$/i.test(plain) ? plain.split(/,|\bor\b|\band\b/i) : plain.split(/\bor\b|\band\b/i);
   return listed

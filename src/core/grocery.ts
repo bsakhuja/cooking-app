@@ -45,9 +45,13 @@ export function singular(word: string): string {
 }
 const singularLast = (name: string) => name.replace(/\S+$/, singular);
 
+// Some imports leave the second half of an amount on the name: "2 tbsp" + "plus 2 teaspoons honey".
+const EXTRA = /^\s*plus\s+[\d½⅓⅔¼¾⅛][\d½⅓⅔¼¾⅛/ .-]*(?:teaspoons?|tablespoons?|tsps?|tbsps?|cups?|ounces?|oz|pounds?|lbs?|grams?|g)\b\.?\s*(?:of\s+)?/i;
+export const withoutExtraAmount = (name: string) => name.replace(EXTRA, '');
+
 /** Reduces an ingredient line to the thing to buy: "large shallot, thinly sliced" becomes "shallot". */
 export function itemName(raw: string): { name: string; unit?: string } {
-  const plain = raw
+  const plain = withoutExtraAmount(raw)
     .toLowerCase()
     .replace(/\([^)]*\)?/g, ' ')
     .replace(/\b(plus more|or more|or to taste|to taste|for (serving|garnish|drizzling|grilling|the)|as needed|if needed)\b.*/g, ' ');

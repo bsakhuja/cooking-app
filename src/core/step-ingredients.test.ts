@@ -28,6 +28,10 @@ describe('ingredientsForStep', () => {
   it('does not take "cream cheese" to mean cream', () => {
     expect(match('Beat the cream cheese until smooth.')).toEqual(['cream cheese, softened']);
   });
+  it('reads past a second amount left on the name', () => {
+    const split = [{ name: 'plus 2 teaspoons honey, preferably clover', quantity: '2 tbsp' }];
+    expect(ingredientsForStep('Combine the nuts with 2 tablespoons of the honey.', split)).toHaveLength(1);
+  });
   it('uses a qualifier to choose between similar ingredients', () => {
     expect(match('Drizzle with sesame oil.')).toEqual(['toasted sesame oil']);
     expect(match('Heat the oil.')).toEqual(['ghee or olive oil', 'toasted sesame oil']);
