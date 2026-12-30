@@ -1,10 +1,15 @@
-# Cooking app (working name)
+# Simmer & Fig
 
 Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person ratings, cook mode
 (steps, timers, scaling, screen stays on), a rule-based weekly planner (draft, swap, approve, carry-over), Crouton importer (select all `.crumb` files; photos are shrunk to 1200px; re-running an import only fills gaps).
 
     npm install && npm run dev     # run locally on sample data (localStorage)
     npm test                       # tests, including database access rules
+
+## On a phone
+The app installs to the home screen: Safari's Share > "Add to Home Screen" on iPhone, or "Install app" in Chrome's menu on
+Android. It still needs a connection. On iPhone the installed app keeps its own sign-in, and emailed links open in Safari,
+so sign in there with the emailed code or a password. Icons in `public/` are drawn from `public/favicon.svg`.
 
 ## Tags
 Protein, cuisine, season and course tags are worked out from each recipe's title and ingredients as it is read
