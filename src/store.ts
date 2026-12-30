@@ -68,6 +68,14 @@ export function useStore(remote?: Remote, people?: string[]) {
       setS((p) => ({ ...p, log: [...p.log, entry] }));
       save(remote?.addLog(entry));
     },
+    removeLog(id: string) {
+      setS((p) => ({ ...p, log: p.log.filter((e) => e.id !== id) }));
+      save(remote?.removeLog(id));
+    },
+    rate(id: string, rating: number) {
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, rating } : r)) }));
+      save(remote?.rate(id, rating));
+    },
     markCooked(id: string, cooked: boolean) {
       setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, markedCooked: cooked } : r)) }));
       save(remote?.markCooked(id, cooked));
