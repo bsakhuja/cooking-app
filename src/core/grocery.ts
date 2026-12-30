@@ -45,21 +45,44 @@ export function singular(word: string): string {
 }
 const singularLast = (name: string) => name.replace(/\S+$/, singular);
 
+// Imports often leave part of the amount on the name: "2 tbsp" + "plus 2 teaspoons honey", "2" + "to 3 garlic cloves",
+// "1" + "15.5-oz. can pinto beans", "5" + "-pound chicken", "2 tbsp" + "of sugar".
+const UNIT = String.raw`(?:teaspoons?|tablespoons?|tsps?|tbsps?|cups?|fl\.? ?oz|ounces?|oz|pounds?|lbs?|kilograms?|kg|grams?|g|b|milliliters?|ml|liters?|inch(?:es)?|cm|quarts?|pints?)`;
+const LEFTOVERS = [
+  // A number only counts when a space follows it or its unit, so "5-spice powder" and "2% milk" stay whole.
+  String.raw`^\s*(?:(?:plus|to|or|x|\+)\s*)?[\d½⅓⅔¼¾⅛][\d½⅓⅔¼¾⅛./–-]*(?:\s*-?\s*${UNIT}(?![a-z])\.?|["”])?(?=\s|$)`,
+  String.raw`^\s*-\s*${UNIT}(?![a-z])\.?`,
+  String.raw`^\s*of\s+`,
+  String.raw`^\s*(?:\([^)]*\)|\[[^\]]*\])`,
+  String.raw`^[^\p{L}\p{N}(\[]*[^\p{L}\p{N}(\[\s-][^\p{L}\p{N}(\[]*`,
+].map((p) => new RegExp(p, 'iu'));
+
+export function cleanName(raw: string): string {
+  let name = raw;
+  for (let before = ''; before !== name;) {
+    before = name;
+    for (const leftover of LEFTOVERS) name = name.replace(leftover, '');
+  }
+  return name.trim();
+}
+
+// Words that can stand before a comma without naming a food: "salted, roasted peanuts".
+const BEFORE_FOOD = new Set(['dried', 'salted', 'unsalted', 'roasted', 'toasted']);
+
 /** Reduces an ingredient line to the thing to buy: "large shallot, thinly sliced" becomes "shallot". */
 export function itemName(raw: string): { name: string; unit?: string } {
-  const plain = raw
+  const plain = cleanName(raw)
     .toLowerCase()
     .replace(/\([^)]*\)?/g, ' ')
     .replace(/\b(plus more|or more|or to taste|to taste|for (serving|garnish|drizzling|grilling|the)|as needed|if needed)\b.*/g, ' ');
   // The first comma-separated part that names something; "skinless, boneless chicken thighs" skips "skinless".
   let name = '';
+  let before = '';
   for (const part of plain.split(',')) {
-    name = part.split(/\s+/).filter((w) => w && !DESCRIPTORS.has(w)).join(' ').replace(/^(and|or|of)\s+|\s+(and|or)$/g, '');
-    if (name && name !== 'dried') break;
-    if (name === 'dried') {
-      name = plain.replace(',', ' ').split(',')[0].split(/\s+/).filter((w) => w && !DESCRIPTORS.has(w)).join(' ');
-      break;
-    }
+    const words = part.split(/\s+/).filter((w) => w && !DESCRIPTORS.has(w));
+    name = [before, ...words].join(' ').trim().replace(/^(and|or|of)\s+|\s+(and|or)$/g, '');
+    if (words.length && words.every((w) => BEFORE_FOOD.has(w))) before = name;
+    else if (words.length) break;
   }
   if (/(diamond crystal|morton).*salt$/.test(name)) return { name: 'salt' };
   const piece = name.match(/^[\d½¼¾/ .-]*(?:-?inch|["”])? *piece (?:of )?(.+)/);
