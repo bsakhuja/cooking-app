@@ -2,13 +2,20 @@ import { useState } from 'react';
 import type { Units } from './core/units';
 
 const KEY = 'units';
+const LABEL: Record<Units, string> = {
+  written: 'Units as written',
+  us: 'US units',
+  metric: 'Metric units',
+  grams: 'Weight in grams',
+  ounces: 'Weight in ounces',
+};
 
 /** Remembered on this device only, since each cook may prefer their own. */
 export function useUnits(): [Units, (u: Units) => void] {
   const [units, setUnits] = useState<Units>(() => {
     try {
       const saved = localStorage.getItem(KEY);
-      return saved === 'us' || saved === 'metric' ? saved : 'written';
+      return saved && saved in LABEL ? (saved as Units) : 'written';
     } catch { return 'written'; }
   });
   return [units, (u) => {
@@ -20,9 +27,7 @@ export function useUnits(): [Units, (u: Units) => void] {
 export function UnitSelect({ units, onChange }: { units: Units; onChange: (u: Units) => void }) {
   return (
     <select value={units} onChange={(e) => onChange(e.target.value as Units)} aria-label="Units">
-      <option value="written">Units as written</option>
-      <option value="us">US units</option>
-      <option value="metric">Metric units</option>
+      {Object.entries(LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
     </select>
   );
 }

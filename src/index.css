@@ -70,7 +70,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 fieldset{border:1px solid var(--line);border-radius:18px;margin:16px 0 0;padding:8px 14px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 legend{font-weight:700;padding:0 6px}
 .ingredients li{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-.ingredients li b{flex:0 0 72px}
+.ingredients li b{flex:0 0 80px}
 .ingredients li.section{font-weight:700;padding-top:16px}
 .steps{padding:0;margin:0;list-style:none;counter-reset:step}
 .steps li{counter-increment:step;position:relative;padding:0 0 12px 40px}

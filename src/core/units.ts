@@ -1,13 +1,16 @@
 /**
  * US and metric conversion for display. Recipes are stored as written.
- * Volumes stay volumes and weights stay weights: cups to grams depends on the ingredient, so it
- * is never guessed. A gram figure is only shown for cups when the recipe itself gives one.
- * Teaspoons and tablespoons are used in both systems and are left alone.
+ * In "metric" and "us", volumes stay volumes and weights stay weights, and spoons are left alone.
+ * In "grams" and "ounces", cups and spoons are also shown by weight, marked "≈", using the
+ * figures in density.ts. An ingredient without a figure keeps its written amount.
  */
 import { formatAmount, scaleQuantity, toNumber } from './cook.js';
+import { gramsPerCup } from './density.js';
 
-export type Units = 'written' | 'us' | 'metric';
+export type Units = 'written' | 'us' | 'metric' | 'grams' | 'ounces';
 type System = 'us' | 'metric';
+const systemOf = (units: Exclude<Units, 'written'>): System => (units === 'us' || units === 'ounces' ? 'us' : 'metric');
+export const byWeight = (units: Units) => units === 'grams' || units === 'ounces';
 
 const NUM = String.raw`(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?(?:\s*[½⅓⅔¼¾⅛])?|[½⅓⅔¼¾⅛])`;
 const RANGE = String.raw`\s*(?:-|–|to)\s*`;
@@ -64,12 +67,12 @@ function toUs(sizes: number[], kind: 'volume' | 'weight'): string {
   return `${cups.map(formatAmount).join('–')} ${Math.max(...cups) > 1 ? 'cups' : 'cup'}`;
 }
 
-function convertMeasures(text: string, to: System): string {
+function convertMeasures(text: string, to: System, weightsOnly: boolean): string {
   // "1 cup (130 g)" or "½ cup/45 grams" already says it in the wanted system.
   const given = new RegExp(String.raw`^\s*(?:\([^)]*?|/\s*)\d+\s*[½⅓⅔¼¾⅛]?\s*(?:${unitNames(to)})(?![\w-])`, 'i');
   return text.replace(MEASURE, (match: string, a: string, b: string | undefined, name: string, _dot: unknown, at: number) => {
     const unit = UNITS.find((u) => new RegExp(`^(?:${u[0]})$`, 'i').test(name));
-    if (!unit || unit[1] === to || given.test(text.slice(at + match.length))) return match;
+    if (!unit || unit[1] === to || (weightsOnly && unit[2] !== 'weight') || given.test(text.slice(at + match.length))) return match;
     const sizes = (b ? [a, b] : [a]).map((n) => toNumber(n) * unit[3]);
     return (to === 'metric' ? toMetric : toUs)(sizes, unit[2]);
   });
@@ -97,14 +100,45 @@ export const usesUsUnits = (texts: (string | undefined)[]) =>
 
 export function convertText(text: string, units: Units, usRecipe = true): string {
   if (units === 'written') return text;
-  return convertTemperatures(convertMeasures(text, units), units, usRecipe);
+  const to = systemOf(units);
+  return convertTemperatures(convertMeasures(text, to, byWeight(units)), to, usRecipe);
+}
+
+// A whole amount that is a volume and nothing else: "1 ½ cups", "2-3 tbsp".
+const VOLUME = new RegExp(String.raw`^\s*(${NUM})(?:${RANGE}(${NUM}))?\s*(cups?|tablespoons?|tbsps?|tbs|teaspoons?|tsps?|milliliters?|millilitres?|ml)\.?\s*$`, 'i');
+const inCups = (unit: string) => (/^c/i.test(unit) ? 1 : /^(tb|table)/i.test(unit) ? 1 / 16 : /^t/i.test(unit) ? 1 / 48 : 1 / 236.59);
+
+function showWeight(grams: number[], units: Units): string | undefined {
+  if (units === 'grams') {
+    return `${grams.map((g) => trim(g < 50 ? Math.max(1, Math.round(g)) : round(g, 5))).join('–')} g`;
+  }
+  // Under a quarter ounce a kitchen scale in ounces cannot show it, so the spoon is more use.
+  return Math.min(...grams) < 7 ? undefined : toUs(grams, 'weight');
+}
+
+/** A cup or spoon amount by weight; undefined when there is no figure for the ingredient. */
+function weigh(quantity: string, name: string, factor: number, units: Units): string | undefined {
+  const volume = quantity.match(VOLUME);
+  if (!volume) return undefined;
+  const [, a, b, unit] = volume;
+  // The recipe's own weight beats the chart: "1 cup" of "brown sugar (packed; 200 g)".
+  const own = /^cup/i.test(unit) && name.match(/\([^)]*?\b(\d+(?:\.\d+)?)\s*(?:g|grams?)\b[^)]*\)/i);
+  if (own) {
+    const grams = Number(own[1]) * factor;
+    return units === 'ounces' ? showWeight([grams], units) : `${trim(grams)} g`;
+  }
+  const perCup = gramsPerCup(name);
+  if (!perCup) return undefined;
+  const shown = showWeight((b ? [a, b] : [a]).map((n) => toNumber(n) * inCups(unit) * perCup), units);
+  return shown && `≈ ${shown}`;
 }
 
 /** An ingredient's amount, scaled and then converted. */
 export function displayQuantity(quantity: string | undefined, name: string, factor: number, units: Units): string | undefined {
   const scaled = scaleQuantity(quantity, factor);
   if (!scaled || units === 'written') return scaled;
-  // Prefer the recipe's own weight: "1 cup" of "brown sugar (packed; 200 g)".
+  if (byWeight(units)) return weigh(scaled, name, factor, units) ?? convertText(scaled, units);
+  // Prefer the recipe's own weight here too.
   if (units === 'metric' && /\bcups?\b/i.test(scaled)) {
     const own = name.match(/\([^)]*?\b(\d+(?:\.\d+)?)\s*(g|grams?)\b[^)]*\)/i);
     if (own) return scaleQuantity(`${own[1]} g`, factor);
