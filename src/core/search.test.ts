@@ -7,7 +7,7 @@ const recipe = (id: string, title: string, ingredients: string[], more: Partial<
   ({ id, title, sourceType: 'saved', steps: [], tags: [], ingredients: ingredients.map((name) => ({ name })), ...more });
 
 const recipes = [
-  recipe('tacos', 'Chicken Tacos', ['chicken thighs', 'tortillas', 'lime'], { totalMinutes: 25, rating: 5 }),
+  recipe('tacos', 'Chicken Tacos', ['chicken thighs', 'tortillas', 'lime'], { totalMinutes: 25, rating: 5, favorite: true }),
   recipe('marsala', 'Creamy Chicken Marsala', ['chicken breast', 'mushrooms', 'heavy cream'], { totalMinutes: 50 }),
   recipe('soup', 'Mushroom Barley Soup', ['mushrooms', 'barley', 'chicken stock'], { totalMinutes: 75 }),
   recipe('curry', 'Chickpea Curry', ['chickpeas', 'coconut milk', 'spinach'], { totalMinutes: 30 }),
@@ -57,7 +57,9 @@ describe('plain-language search', () => {
     expect(found('soup we made before')).toEqual(['soup']);
     expect(found("haven't made in a while")).toEqual(['cake', 'soup']);
     expect(found('not cooked in 3 days')).toEqual(['cake', 'curry', 'soup']);
-    expect(found('favorites')).toEqual(['soup', 'tacos']);
+    expect(found('favorites')).toEqual(['tacos']);
+    expect(found('my favorites under an hour')).toEqual(['tacos']);
+    expect(found('top rated')).toEqual(['soup', 'tacos']);
     expect(found('5 star')).toEqual(['tacos']);
     expect(found('planned')).toEqual(['marsala']);
   });

@@ -14,6 +14,7 @@ export interface Query {
   status?: 'cooked' | 'not-cooked' | 'planned';
   notSince?: number; // cooked, but not in this many days
   minStars?: number;
+  favorite?: boolean;
   dinner?: boolean;
   include: string[][]; // every group must match; a group holds alternatives ("chicken or tofu")
   exclude: string[];
@@ -65,7 +66,8 @@ export function parseQuery(input: string): Query {
   // Ratings.
   const atLeast = (n: number) => { q.minStars = n; };
   take('(?:at least |rated )?([1-5]) ?(?:\\+ ?)?(?:stars?|★)(?: (?:and up|or more|or better))?(?: rated)?', (m) => atLeast(Number(m[1])));
-  take('favou?rites?|(?:highly|top|best) rated|best|top|loved', () => atLeast(4));
+  take('(?:(?:my|our) )?favou?rites?', () => { q.favorite = true; });
+  take('(?:highly|top|best) rated|best|top|loved', () => atLeast(4));
 
   take('dinners?|suppers?', () => { q.dinner = true; });
 
@@ -130,7 +132,7 @@ export function search(recipes: Recipe[], input: string, ctx: SearchContext): Hi
   if (!q.text) return recipes.map((recipe) => ({ recipe, rank: 0 }));
   const include = q.include.map((group) => group.map((w) => ({ re: starts(w), main: MAIN.has(singular(w)) })));
   const exclude = q.exclude.map(whole);
-  const filtered = q.maxMinutes !== undefined || q.minStars !== undefined || q.notSince !== undefined || !!q.status || !!q.dinner || exclude.length > 0;
+  const filtered = q.maxMinutes !== undefined || q.minStars !== undefined || !!q.favorite || q.notSince !== undefined || !!q.status || !!q.dinner || exclude.length > 0;
   const since = q.notSince === undefined ? '' : addDays(ctx.today, -q.notSince);
   const hits: Hit[] = [];
   for (const recipe of recipes) {
@@ -144,6 +146,7 @@ export function search(recipes: Recipe[], input: string, ctx: SearchContext): Hi
     if (q.status === 'planned' ? !ctx.plan.some((p) => p.recipeId === recipe.id && p.date >= ctx.today) : q.status && (q.status === 'cooked') !== (status === 'cooked')) continue;
     if (since && (status !== 'cooked' || ctx.log.some((e) => e.recipeId === recipe.id && e.date > since))) continue;
     if (q.minStars !== undefined && !((stars(recipe, ctx.log) ?? 0) >= q.minStars)) continue;
+    if (q.favorite && !recipe.favorite) continue;
     if (q.dinner && !isDinner(recipe, ctx.settings)) continue;
     if (!include.length && !exclude.length) { hits.push({ recipe, rank: 0 }); continue; }
     const tags = plain(allTags(recipe, ctx.settings.tagRules).join(' , '));
@@ -167,6 +170,7 @@ export function describeQuery(input: string): string[] {
   const q = parseQuery(input);
   return [
     q.dinner && 'dinners',
+    q.favorite && 'favorites',
     q.maxMinutes !== undefined && `${duration(q.maxMinutes)} or less (only recipes with a time)`,
     q.status === 'cooked' && 'made before',
     q.status === 'not-cooked' && 'not made yet',

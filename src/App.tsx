@@ -43,6 +43,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [q, setQ] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
   const [only, setOnly] = useState<CookStatus | ''>('');
+  const [favs, setFavs] = useState(false);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
@@ -86,13 +87,14 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const groups = useMemo(() => {
     const g: Record<CookStatus, Recipe[]> = { cooked: [], planned: [], 'not-cooked': [] };
     for (const { recipe: r } of search(st.recipes, q, { log: st.log, plan: st.plan, settings: st.settings, today: today() })) {
+      if (favs && !r.favorite) continue;
       // Every chosen tag has to be there.
       const mine = picked.length ? allTags(r, rules).map((t) => t.toLowerCase()) : [];
       if (!picked.every((t) => mine.includes(t.toLowerCase()))) continue;
       g[recipeStatus(r, st.log, st.plan)].push(r);
     }
     return g;
-  }, [st.recipes, st.log, st.plan, st.settings, rules, q, picked]);
+  }, [st.recipes, st.log, st.plan, st.settings, rules, q, picked, favs]);
   const understood = describeQuery(q);
 
   const now = today();
@@ -186,6 +188,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         <div className="chips">
           <button aria-pressed={!only} onClick={() => setOnly('')}>All</button>
           {STATUS_ORDER.map((s) => <button key={s} aria-pressed={only === s} onClick={() => setOnly(s)}>{STATUS_LABEL[s]}</button>)}
+          <button aria-pressed={favs} onClick={() => setFavs(!favs)}>♥ Favorites</button>
           <select aria-label="Filter by tag" value="" onChange={(e) => setChosen([...picked, e.target.value])}>
             <option value="" disabled>{picked.length ? 'Add a tag' : 'Tags'}</option>
             {tags.filter((t) => !picked.includes(t)).map((t) => <option key={t}>{t}</option>)}
@@ -193,7 +196,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           {picked.map((t) => <button key={t} aria-pressed aria-label={`Remove the ${t} filter`} onClick={() => setChosen(picked.filter((x) => x !== t))}>{t} ×</button>)}
         </div>
       </header>}
-      {view === 'Library' && !st.loading && upcoming.length > 0 && !q && !picked.length && !only &&
+      {view === 'Library' && !st.loading && upcoming.length > 0 && !q && !picked.length && !only && !favs &&
         <UpcomingDinners dinners={upcoming} today={now} photos={st.photos} onOpen={setOpen} />}
       {msg && <p className="msg">{msg}</p>}
       {st.error && <p className="msg">{st.error}</p>}
@@ -218,6 +221,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                     <span className="pic">
                       <Thumb store={st.photos} id={r.id} title={r.title} count={r.photoCount} />
                       {s === 'planned' ? <span className="badge hot">Planned</span> : stars(r, st.log) ? <span className="badge">★ {stars(r, st.log)}</span> : null}
+                      {r.favorite && <span className="heart" role="img" aria-label="Favorite">♥</span>}
                     </span>
                     <b>{r.title}</b>
                     <small>{[r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...allTags(r, rules)].filter(Boolean).join(' · ')}</small>
@@ -243,7 +247,11 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                   }}
                 />
               </div>
-              <h3>{open.title}</h3>
+              <div className="title-row">
+                <h3>{open.title}</h3>
+                <button type="button" className="fav" aria-label="Favorite" aria-pressed={!!open.favorite}
+                  onClick={() => { st.setFavorite(open.id, !open.favorite); setOpen({ ...open, favorite: !open.favorite }); }}>{open.favorite ? '♥' : '♡'}</button>
+              </div>
               <p className="pills">
                 {[STATUS_LABEL[recipeStatus(open, st.log, st.plan)], open.totalMinutes && `${open.totalMinutes} min`, open.servings && `Serves ${open.servings}`, stars(open, st.log) && `★ ${stars(open, st.log)}`, ...open.tags]
                   .filter(Boolean).map((x, n) => <span key={n}>{x}</span>)}
