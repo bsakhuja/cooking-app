@@ -273,3 +273,7 @@ main>.settings .settings{padding:0}
 .settings ol,.settings ul{margin:0;padding-left:22px}.settings li{margin:6px 0}.settings summary{cursor:pointer;font-weight:600;min-height:32px}
 .settings details>.settings{margin-top:10px}.settings code{overflow-wrap:anywhere}
 .steps input{display:block;width:100%;margin:8px 0;box-sizing:border-box}
+.days .with{font-size:.85rem;font-weight:600}.conflict{display:block;color:var(--ink);font-weight:600}
+.picker label.guest{display:flex;align-items:center;gap:10px;padding:6px 0}.picker label.guest input{width:auto;margin:0}.picker label.guest small{display:block;color:var(--mut)}
+.add-guest{flex-wrap:wrap}.add-guest input{flex:1;min-width:140px}
+.picker label.others{display:flex;align-items:center;gap:10px}.others input{width:90px}

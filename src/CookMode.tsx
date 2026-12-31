@@ -20,11 +20,11 @@ export function IngredientList({ items, factor = 1, units }: { items: Ingredient
 
 interface Running { id: number; label: string; endsAt: number }
 
-interface CookProps { recipe: Recipe; units: Units; onUnits: (u: Units) => void; onClose: () => void; onDone: () => void }
+interface CookProps { recipe: Recipe; scale?: number; units: Units; onUnits: (u: Units) => void; onClose: () => void; onDone: () => void }
 
-export function CookMode({ recipe, units, onUnits, onClose, onDone }: CookProps) {
+export function CookMode({ recipe, scale = 1, units, onUnits, onClose, onDone }: CookProps) {
   const [step, setStep] = useState(0);
-  const [factor, setFactor] = useState(1);
+  const [factor, setFactor] = useState(scale);
   const [timers, setTimers] = useState<Running[]>([]);
   const [now, setNow] = useState(Date.now());
   const [custom, setCustom] = useState<{ min: string; sec: string }>();
@@ -94,7 +94,7 @@ export function CookMode({ recipe, units, onUnits, onClose, onDone }: CookProps)
         <button onClick={onClose}>Close</button>
         <b>{recipe.title}</b>
         <select value={factor} onChange={(e) => setFactor(Number(e.target.value))} aria-label="Scale">
-          {[0.5, 1, 1.5, 2, 3].map((f) => <option key={f} value={f}>{f}×</option>)}
+          {[...new Set([0.5, 1, 1.5, 2, 3, scale])].sort((a, b) => a - b).map((f) => <option key={f} value={f}>{Math.round(f * 100) / 100}×</option>)}
         </select>
       </div>
       <div className="progress" aria-hidden="true"><span style={{ width: `${total ? ((step + 1) / total) * 100 : 0}%` }} /></div>

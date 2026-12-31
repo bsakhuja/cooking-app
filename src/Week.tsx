@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { DinnerPicker } from './DinnerPicker';
+import { GuestSheet } from './Guests';
+import { conflicts, guestLabel, guestsAt, settingsFor } from './core/guests';
 import { currentLeftover, leftoverSources, type Leftover } from './core/leftovers';
 import { addDays, draftWeek, EMPTY_WEEK, suggest, swapSlot, weekDates, weekStart, withLeftover, type PlanInput } from './core/planner';
 import type { Recipe } from './core/types';
@@ -13,6 +15,7 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
   const [start, setStart] = useState(() => weekStart(today()));
   const [picking, setPicking] = useState<{ date: string; from?: string } | null>(null);
   const [leftoverDay, setLeftoverDay] = useState<string | null>(null);
+  const [guestDay, setGuestDay] = useState<string | null>(null);
   const week = st.weeks[start] ?? EMPTY_WEEK;
   const byId = new Map(st.recipes.map((r) => [r.id, r]));
   const dates = weekDates(start);
@@ -49,8 +52,8 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
         <b>Week of {label(start)}</b>
         <button aria-label="Next week" onClick={() => setStart(addDays(start, 7))}>›</button>
       </div>
-      <input key={start} className="guests" placeholder="Guests this week" defaultValue={week.guests}
-        onBlur={(e) => e.target.value !== week.guests && st.saveWeek(start, { ...week, guests: e.target.value })} />
+      {week.guests && <input key={start} className="guests" aria-label="Guest note for this week" defaultValue={week.guests}
+        onBlur={(e) => e.target.value !== week.guests && st.saveWeek(start, { ...week, guests: e.target.value })} />}
       {week.draft && <p className="msg">Draft. Nothing changes until you approve it.</p>}
       <ul className="days">
         {dates.map((date) => {
@@ -59,9 +62,12 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
           const chosen = !here.length && !out ? week.leftovers?.[date] : undefined;
           const source = chosen && currentLeftover(chosen, st.weeks, st.plan);
           const leftovers = !here.length && !out && !chosen ? last : undefined;
+          const night = week.guestNights?.[date];
+          const coming = out ? '' : guestLabel(night, st.settings);
           return (
             <li key={date}>
               <small className="date">{label(date)}</small>
+              {coming && <span className="with">With {coming}</span>}
               {here.map((s) => {
                 const r = byId.get(s.recipeId);
                 if (r) last = r.title;
@@ -71,6 +77,7 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
                       <Thumb store={st.photos} id={s.recipeId} title={r?.title ?? '?'} count={r?.photoCount} />
                       <span><b>{r?.title ?? 'Missing recipe'}</b>{s.reason && <small>{s.reason}</small>}</span>
                     </button>
+                    {r && !out && conflicts(r, guestsAt(night, st.settings)).map((c) => <small key={c} className="conflict">⚠ {c}</small>)}
                     <div className="slot-actions">
                       <button onClick={() => setPicking({ date, from: s.recipeId })}>Change</button>
                       <button onClick={() => st.editDinner(date, s.recipeId)}>Remove</button>
@@ -93,6 +100,7 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
               )}
               <button className={here.length || chosen ? 'add-dinner more' : 'add-dinner'} aria-label={`Add a dinner on ${label(date)}`} onClick={() => setPicking({ date })}>{here.length ? '+ Add another' : chosen ? '+ Add dinner instead' : '+ Add dinner'}</button>
               {!here.length && !out && !chosen && <button className="add-dinner" aria-label={`Leftovers on ${label(date)}`} onClick={() => setLeftoverDay(date)}>Leftovers</button>}
+              {!out && <button className="add-dinner more" aria-label={`Guests on ${label(date)}`} onClick={() => setGuestDay(date)}>Guests</button>}
               <label className="out"><input type="checkbox" checked={out} onChange={() => toggleOut(date)} /> out</label>
             </li>
           );
@@ -125,10 +133,13 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
           </div>
         </aside>
       )}
+      {guestDay && <GuestSheet title={`Guests, ${label(guestDay)}`} st={st} start={start} date={guestDay} onClose={() => setGuestDay(null)} />}
       {picking && (
         <DinnerPicker
           title={`${picking.from ? 'Change' : 'Add'} dinner, ${label(picking.date)}`}
           st={st}
+          guests={guestsAt(week.guestNights?.[picking.date], st.settings)}
+          avoid={settingsFor(picking.date, st.settings, week).avoid}
           onDay={new Set(slots.filter((s) => s.date === picking.date).map((s) => s.recipeId))}
           planned={new Map(slots.map((s) => [s.recipeId, label(s.date)]))}
           suggestion={() => suggest(input, slots, picking.date, picking.from)}

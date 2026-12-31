@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AISLES, buildList, DEFAULT_STAPLES, isChecked, isStaple, plannedRecipes, scaleFor, type GroceryItem, type GroceryMark } from './core/grocery';
+import { AISLES, buildList, DEFAULT_STAPLES, isChecked, isStaple, mealFactor, plannedMeals, plannedRecipes, type GroceryItem, type GroceryMark } from './core/grocery';
+import { extraPeople, guestNight } from './core/guests';
 import { addDays, weekDates, weekStart } from './core/planner';
 import { localGrocery, type GroceryStore } from './data/grocery';
 import { today, type Store } from './store';
@@ -71,8 +72,10 @@ export function Groceries({ st, store = localGrocery }: { st: Store; store?: Gro
   const { marks, error, save, remove } = useMarks(store, start);
   const staples = st.settings.staples ?? DEFAULT_STAPLES;
   const servings = st.settings.servings ?? 0;
-  const planned = plannedRecipes(start, st.plan, st.recipes);
-  const items = buildList(planned, servings, staples);
+  const meals = plannedMeals(start, st.plan, st.recipes);
+  const planned = meals.map((m) => m.recipe);
+  const extra = meals.map((m) => (m.meal === 'dinner' ? extraPeople(guestNight(m.date, st.weeks), st.settings) : 0));
+  const items = buildList(planned, servings, staples, extra);
   const added = marks.filter((m) => m.manual);
 
   const row = (item: GroceryItem) => {
@@ -114,7 +117,7 @@ export function Groceries({ st, store = localGrocery }: { st: Store; store?: Gro
         <details>
           <summary>{planned.length} planned {planned.length === 1 ? 'recipe' : 'recipes'}</summary>
           <ul>{planned.map((r, n) => (
-            <li key={n}>{r.title} <small>{!servings ? '' : r.servings ? `scaled ${Math.round(scaleFor(r, servings) * 100) / 100}×` : 'no serving count, not scaled'}</small></li>
+            <li key={n}>{r.title} <small>{!servings && !extra[n] ? '' : r.servings ? `scaled ${Math.round(mealFactor(r, servings, extra[n]) * 100) / 100}×${extra[n] ? ` for ${extra[n]} extra` : ''}` : 'no serving count, not scaled'}</small></li>
           ))}</ul>
         </details>
       ) : <p>No approved dinners this week. Approve a week on the Week tab and the list fills in.</p>}

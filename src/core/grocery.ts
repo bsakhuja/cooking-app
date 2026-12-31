@@ -163,21 +163,31 @@ function formatTotal({ n, family }: Amount): string {
 export const scaleFor = (recipe: Recipe, servings: number) =>
   servings > 0 && recipe.servings ? servings / recipe.servings : 1;
 
+/** With guests and no servings setting, the recipe as written is taken to feed the household. */
+export const mealFactor = (recipe: Recipe, servings: number, extra: number) =>
+  extra && recipe.servings ? ((servings || recipe.servings) + extra) / recipe.servings : scaleFor(recipe, servings);
+
 /** The dinners and lunches planned in a week that the list shops for. Leftovers need no shopping. */
-export function plannedRecipes(start: string, plan: PlanSlot[], recipes: Recipe[]): Recipe[] {
+export const plannedRecipes = (start: string, plan: PlanSlot[], recipes: Recipe[]): Recipe[] =>
+  plannedMeals(start, plan, recipes).map((m) => m.recipe);
+
+export function plannedMeals(start: string, plan: PlanSlot[], recipes: Recipe[]): (PlanSlot & { recipe: Recipe })[] {
   const dates = new Set(weekDates(start));
   const byId = new Map(recipes.map((r) => [r.id, r]));
   return plan
     .filter((s) => dates.has(s.date) && !s.leftoverOf)
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((s) => byId.get(s.recipeId))
-    .filter((r) => !!r);
+    .flatMap((s) => {
+      const recipe = byId.get(s.recipeId);
+      return recipe ? [{ ...s, recipe }] : [];
+    });
 }
 
-export function buildList(planned: Recipe[], servings: number, staples: string[]): GroceryItem[] {
+/** `extra` is the number of guests at each planned recipe, in the same order. */
+export function buildList(planned: Recipe[], servings: number, staples: string[], extra: number[] = []): GroceryItem[] {
   const items = new Map<string, { item: GroceryItem; totals: Map<string, number>; loose: string[] }>();
-  for (const recipe of planned) {
-    const factor = scaleFor(recipe, servings);
+  for (const [n, recipe] of planned.entries()) {
+    const factor = mealFactor(recipe, servings, extra[n] ?? 0);
     for (const ing of recipe.ingredients) {
       if (ing.section) continue;
       // Some imports leave the amount at the start of the name.
