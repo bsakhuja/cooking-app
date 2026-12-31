@@ -72,3 +72,30 @@ export function stepGroups(steps: string[]): { section?: string; first: number; 
   });
   return groups;
 }
+
+// A full stop, then a capital. "12 oz. tofu" carries on in lower case, and "e.g. Parmesan" is excused.
+const STOP = /(?<!\be\.g)(?<!\bi\.e)(?<!\bSt)[.!?]["”’)]?\s+(?=["“(]?\p{Lu})/gu;
+
+export interface Span { start: number; end: number }
+
+/** A step's sentences, as spans of its text, so cook mode can show one to a line. The iOS app splits the same way. */
+export function cookLines(step: string): Span[] {
+  const lines: Span[] = [];
+  let depth = 0, counted = 0, start = 0;
+  const add = (to: number) => {
+    const length = step.slice(start, to).trimEnd().length;
+    if (length > 0) lines.push({ start, end: start + length });
+    start = to;
+  };
+  for (const match of step.matchAll(STOP)) {
+    // Never split inside brackets.
+    for (const c of step.slice(counted, match.index)) {
+      if (c === '(') depth++;
+      else if (c === ')') depth = Math.max(0, depth - 1);
+    }
+    counted = match.index;
+    if (depth === 0 || match[0].includes(')')) add(match.index + match[0].length);
+  }
+  add(step.length);
+  return lines;
+}

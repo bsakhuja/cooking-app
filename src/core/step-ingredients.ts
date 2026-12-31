@@ -48,14 +48,20 @@ function names(raw: string): string[][] {
     .filter((w) => w.length);
 }
 
-/** `section` is the step's heading: where ingredients sit under the same one, they win over namesakes elsewhere. */
-export function ingredientsForStep(step: string, ingredients: Ingredient[], section?: string): StepIngredient[] {
+/** The ingredient lines under their headings, each with the things it names. */
+function listed(ingredients: Ingredient[]) {
   let heading: string | undefined;
   const items: (StepIngredient & { names: string[][] })[] = [];
   for (const ingredient of ingredients) {
     if (isHeading(ingredient)) heading = ingredient.name.replace(/:$/, '');
     else items.push({ ingredient, section: heading, names: names(ingredient.name) });
   }
+  return items;
+}
+
+/** `section` is the step's heading: where ingredients sit under the same one, they win over namesakes elsewhere. */
+export function ingredientsForStep(step: string, ingredients: Ingredient[], section?: string): StepIngredient[] {
+  const items = listed(ingredients);
   let text = line(words(step));
   const everything = / (all|remaining) (the )?ingredient /.test(text);
   const found = new Set<number>();
@@ -96,4 +102,68 @@ export function ingredientsForStep(step: string, ingredients: Ingredient[], sect
   const elsewhere = (n: number) => !own[n] && heads(n).some((h) => ownHeads.has(h));
 
   return items.filter((_, n) => whole(n) || (found.has(n) && !elsewhere(n))).map(({ ingredient, section }) => ({ ingredient, section }));
+}
+
+/** The name alone, for a tight space. A line with part of its amount left on the name keeps all of it. */
+export function shortName(name: string): string {
+  if (cleanName(name) !== name.trim()) return name;
+  const read = itemName(name);
+  // "3" + "garlic cloves" must not shrink to "3 garlic": the unit is part of the amount.
+  return read.unit ? name.split(',')[0] : read.name;
+}
+
+/** A stretch of a step's text that names an ingredient; two or more lines when the recipe lists it more than once. */
+export interface Mention { start: number; end: number; ingredients: StepIngredient[] }
+
+/** Where `text` names the ingredients picked for the step, so they can be highlighted. The iOS app does the same. */
+export function ingredientMentions(text: string, ingredients: Ingredient[], section?: string): Mention[] {
+  const picked = new Set(ingredientsForStep(text, ingredients, section).map((m) => m.ingredient));
+  if (!picked.size) return [];
+  const items = listed(ingredients);
+
+  // Every way a step might refer to each line, the same ones ingredientsForStep accepts.
+  const phrases = new Map<string, Set<number>>();
+  const short = new Map<string, Set<number>>();
+  const put = (map: Map<string, Set<number>>, key: string, n: number) => map.set(key, (map.get(key) ?? new Set()).add(n));
+  items.forEach((item, n) => {
+    for (const name of item.names) {
+      if (name.length > 1) {
+        put(phrases, name.join(' '), n);
+        if (name.length > 2 && !VAGUE.has(name[name.length - 2])) put(phrases, name.slice(-2).join(' '), n);
+      }
+      const head = name[name.length - 1];
+      if (!VAGUE.has(head)) put(phrases, head, n);
+      const last = name.slice(0, -1).filter((w) => !VAGUE.has(w)).at(-1);
+      if (FORMS.has(head) && last) put(short, last, n);
+    }
+    for (const [group, members] of Object.entries(GROUPS)) {
+      if (members.test(item.ingredient.name.toLowerCase())) put(phrases, group, n);
+    }
+  });
+  // "Vanilla" means vanilla extract only when nothing is just called that: "cream" is not cream cheese.
+  for (const [word, named] of short) if (!phrases.has(word)) phrases.set(word, named);
+
+  const tokens = [...text.matchAll(/[a-zà-ÿ]+(?:-[a-zà-ÿ]+)*/gi)]
+    .map((m) => ({ word: singular(m[0].toLowerCase()), start: m.index, end: m.index + m[0].length }));
+  const target = part(section);
+  const result: Mention[] = [];
+  for (let i = 0, step = 1; i < tokens.length; i += step) {
+    step = 1;
+    // The longest phrase starting here wins, so "cream cheese" is not also "cream".
+    for (let length = Math.min(6, tokens.length - i); length > 0; length--) {
+      const named = phrases.get(tokens.slice(i, i + length).map((t) => t.word).join(' '));
+      if (!named) continue;
+      step = length;
+      const used = [...named].filter((n) => picked.has(items[n].ingredient));
+      if (!used.length) break;
+      // A line with exactly the same name elsewhere in the recipe is shown as well.
+      const same = new Set(used.flatMap((n) => items[n].names.map((w) => w.join(' '))));
+      const all = items.map((_, n) => n).filter((n) => used.includes(n) || items[n].names.some((w) => same.has(w.join(' '))));
+      const own = all.filter((n) => !!target && part(items[n].section) === target);
+      const ordered = [...own, ...all.filter((n) => !own.includes(n))];
+      result.push({ start: tokens[i].start, end: tokens[i + length - 1].end, ingredients: ordered.map((n) => ({ ingredient: items[n].ingredient, section: items[n].section })) });
+      break;
+    }
+  }
+  return result;
 }
