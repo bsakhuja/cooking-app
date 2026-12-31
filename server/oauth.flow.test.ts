@@ -51,7 +51,7 @@ describe('an MCP client signing in', () => {
     const back = new URL(returnUrl(req, app, { code: 'the-code' }));
     expect(back.searchParams.get('state')).toBe('xyz');
 
-    expect(await auth(provider, { serverUrl, authorizationCode: back.searchParams.get('code')!, iss: back.searchParams.get('iss')!, fetchFn: route })).toBe('AUTHORIZED');
+    expect(await auth(provider, { serverUrl, authorizationCode: back.searchParams.get('code')!, fetchFn: route })).toBe('AUTHORIZED');
     expect(exchanged.code).toBe('the-code');
     expect(exchanged.client).toBe(client!.client_id);
 
