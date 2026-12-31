@@ -17,6 +17,7 @@ export interface Settings {
   notDinner: string[]; // recipe ids the user marked as never a dinner
   servings?: number; // portions to cook per dinner; the grocery list scales to this, unset means as written
   guests?: Guest[]; // saved guest profiles
+  people?: number; // eating at home, to check there is enough; unset means 2
   tagRules?: TagRules; // automatic tags turned off, renamed or removed
   staples?: string[]; // pantry items the grocery list hides; unset means the defaults
   autoLog?: boolean; // mark planned dinners cooked once their day passes; unset means on
@@ -34,6 +35,7 @@ export interface Week {
   draft: DraftSlot[] | null;
   leftovers?: Record<string, { from: string; recipeId?: string }>; // by the day that eats them
   guestNights?: Record<string, GuestNight>; // by date
+  scales?: Record<string, number>; // chosen per dinner, by "date|recipeId"
 }
 export const EMPTY_WEEK: Week = { guests: '', dinnersOut: [], draft: null };
 

@@ -163,9 +163,14 @@ function formatTotal({ n, family }: Amount): string {
 export const scaleFor = (recipe: Recipe, servings: number) =>
   servings > 0 && recipe.servings ? servings / recipe.servings : 1;
 
-/** With guests and no servings setting, the recipe as written is taken to feed the household. */
-export const mealFactor = (recipe: Recipe, servings: number, extra: number) =>
-  extra && recipe.servings ? ((servings || recipe.servings) + extra) / recipe.servings : scaleFor(recipe, servings);
+/**
+ * The scale for a dinner with `extra` guests. With a servings setting they are added to it. Without one, the
+ * recipe is left as written until the people eating outnumber what it serves.
+ */
+export function autoFactor(recipe: Recipe, servings: number, extra: number, atHome: number): number {
+  if (!extra || !recipe.servings) return scaleFor(recipe, servings);
+  return servings ? (servings + extra) / recipe.servings : Math.max(1, (atHome + extra) / recipe.servings);
+}
 
 /** The dinners and lunches planned in a week that the list shops for. Leftovers need no shopping. */
 export const plannedRecipes = (start: string, plan: PlanSlot[], recipes: Recipe[]): Recipe[] =>
@@ -183,11 +188,11 @@ export function plannedMeals(start: string, plan: PlanSlot[], recipes: Recipe[])
     });
 }
 
-/** `extra` is the number of guests at each planned recipe, in the same order. */
-export function buildList(planned: Recipe[], servings: number, staples: string[], extra: number[] = []): GroceryItem[] {
+/** `factors` overrides the scale of each planned recipe, in the same order. */
+export function buildList(planned: Recipe[], servings: number, staples: string[], factors: number[] = []): GroceryItem[] {
   const items = new Map<string, { item: GroceryItem; totals: Map<string, number>; loose: string[] }>();
   for (const [n, recipe] of planned.entries()) {
-    const factor = mealFactor(recipe, servings, extra[n] ?? 0);
+    const factor = factors[n] ?? scaleFor(recipe, servings);
     for (const ing of recipe.ingredients) {
       if (ing.section) continue;
       // Some imports leave the amount at the start of the name.

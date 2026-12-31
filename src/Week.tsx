@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { DinnerPicker } from './DinnerPicker';
 import { GuestSheet } from './Guests';
-import { conflicts, guestLabel, guestsAt, settingsFor } from './core/guests';
+import { conflicts, extraPeople, guestLabel, guestsAt, settingsFor } from './core/guests';
+import { automaticScale, chosenScale, eating, portions, withScale } from './core/servings';
 import { currentLeftover, leftoverSources, type Leftover } from './core/leftovers';
 import { addDays, draftWeek, EMPTY_WEEK, suggest, swapSlot, weekDates, weekStart, withLeftover, type PlanInput } from './core/planner';
 import type { Recipe } from './core/types';
 import { today, type Store } from './store';
 import { Thumb } from './ui';
+
+const round = (n: number) => Math.round(n * 100) / 100;
+const SCALES = [0.5, 1, 1.5, 2, 2.5, 3, 4];
 
 const label = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -42,6 +46,7 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
     st.saveWeek(start, withLeftover(week, date, leftover));
     setLeftoverDay(null);
   };
+  const setScale = (date: string, id: string, factor?: number) => st.saveWeek(start, withScale(week, date, id, factor));
   const what = (l: Leftover) => (l.recipeId ? byId.get(l.recipeId)?.title ?? 'Missing recipe' : 'Eating out');
 
   let last: string | undefined; // title of the most recent dinner, for leftover nights
@@ -64,13 +69,19 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
           const leftovers = !here.length && !out && !chosen ? last : undefined;
           const night = week.guestNights?.[date];
           const coming = out ? '' : guestLabel(night, st.settings);
+          const guests = extraPeople(night, st.settings);
+          const from = source?.recipeId ? byId.get(source.recipeId) : undefined;
+          const supply = from && portions(source!.from, from, st.weeks, st.plan, st.settings);
           return (
             <li key={date}>
               <small className="date">{label(date)}</small>
-              {coming && <span className="with">With {coming}</span>}
+              {coming && <span className="with">{guests} {guests === 1 ? 'guest' : 'guests'}{guestsAt(night, st.settings).length > 0 && ` (${coming})`} · cooking for {eating(date, st.weeks, st.settings)}</span>}
               {here.map((s) => {
                 const r = byId.get(s.recipeId);
                 if (r) last = r.title;
+                const p = r && portions(date, r, st.weeks, st.plan, st.settings);
+                const auto = r && automaticScale(date, r, st.weeks, st.settings);
+                const chosen = chosenScale(date, s.recipeId, st.weeks);
                 return (
                   <div key={s.recipeId} className="slot">
                     <button className="dish" onClick={() => r && onOpen(r)}>
@@ -78,7 +89,16 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
                       <span><b>{r?.title ?? 'Missing recipe'}</b>{s.reason && <small>{s.reason}</small>}</span>
                     </button>
                     {r && !out && conflicts(r, guestsAt(night, st.settings)).map((c) => <small key={c} className="conflict">⚠ {c}</small>)}
+                    {p?.check && <small className="dim">{p.makes === undefined
+                      ? 'No serving count, so there is no telling if it is enough.'
+                      : `Makes ${round(p.makes)} · ${p.eating} eating${p.leftovers.length ? `, ${p.needed} with leftovers` : ''}`}</small>}
+                    {p?.short && <small className="conflict">⚠ May not be enough{p.leftovers.length ? ' for the leftovers' : ''}.{' '}
+                      <button className="link" onClick={() => setScale(date, s.recipeId, p.enough)}>Scale to {p.enough}×</button></small>}
                     <div className="slot-actions">
+                      {p && <select aria-label={`Scale ${r!.title}`} value={chosen ?? ''} onChange={(e) => setScale(date, s.recipeId, Number(e.target.value) || undefined)}>
+                        <option value="">Scale: auto ({round(auto!)}×)</option>
+                        {[...new Set([...SCALES, ...(chosen ? [chosen] : [])])].sort((a, b) => a - b).map((f) => <option key={f} value={f}>Scale: {round(f)}×</option>)}
+                      </select>}
                       <button onClick={() => setPicking({ date, from: s.recipeId })}>Change</button>
                       <button onClick={() => st.editDinner(date, s.recipeId)}>Remove</button>
                       {week.draft && <button onClick={() => never(date, s.recipeId)}>Not a dinner</button>}
@@ -92,6 +112,12 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
                 <div className="slot">
                   <b>Leftovers{source && (source.recipeId ? `: ${what(source)}` : ' from eating out')}</b>
                   {source && <small className="dim">From {label(source.from)}</small>}
+                  {supply?.short && <small className="conflict">⚠ May not be enough: it makes {round(supply.makes!)} and {supply.needed} are eating.{' '}
+                    <button className="link" onClick={() => {
+                      // The dinner can sit in an earlier week than the one on screen.
+                      const monday = weekStart(source!.from);
+                      st.saveWeek(monday, withScale(st.weeks[monday] ?? EMPTY_WEEK, source!.from, source!.recipeId!, supply.enough));
+                    }}>Scale it to {supply.enough}×</button></small>}
                   <div className="slot-actions">
                     <button onClick={() => setLeftoverDay(date)}>Change</button>
                     <button onClick={() => setLeftover(date)}>Remove</button>

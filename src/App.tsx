@@ -26,7 +26,7 @@ import { forgetThumb, Icon, Thumb, type IconName } from './ui';
 import { Loading } from './Loading';
 import { Appearance } from './Appearance';
 import { nightLabel, upcomingDinners } from './core/upcoming';
-import { nextGuestMeal } from './core/guests';
+import { nextScaledMeal } from './core/servings';
 import { GuestList } from './Guests';
 import { UpcomingDinners } from './Upcoming';
 
@@ -94,8 +94,8 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
 
   const now = today();
   const upcoming = upcomingDinners(st.plan, st.recipes, now);
-  const guestMeal = (r: Recipe) => nextGuestMeal(r, now, st.weeks, st.plan, st.settings);
-  const openGuests = open ? guestMeal(open) : undefined;
+  const scaledMeal = (r: Recipe) => nextScaledMeal(r, now, st.weeks, st.plan, st.settings);
+  const openScaled = open ? scaledMeal(open) : undefined;
 
   // A Crouton export is one .crumb file per recipe, so accept many at once and read them one by one.
   async function onFiles(files: File[]) {
@@ -279,8 +279,8 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
             </div>
             <div className="recipe-text">
               <div className="step-head"><h4>Ingredients</h4><UnitSelect units={units} onChange={setUnits} /></div>
-              {openGuests && <p className="msg">Amounts are for {openGuests.people}: {nightLabel(openGuests.date, now)} with {openGuests.label}.</p>}
-              <IngredientList items={open.ingredients} factor={openGuests?.factor} units={units} />
+              {openScaled && <p className="msg">Scaled to make {Math.round(openScaled.makes * 10) / 10}: {nightLabel(openScaled.date, now)}{openScaled.label && ` with ${openScaled.label}`}.</p>}
+              <IngredientList items={open.ingredients} factor={openScaled?.factor} units={units} />
               {byWeight(units) && <WeightNote />}
               <h4>Steps</h4>
               {stepGroups(open.steps).map((group) => (
@@ -306,7 +306,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         key={editing.id} initial={fresh} editing={editing} existing={st.recipes} onClose={() => closeEdit(editing)}
         onSave={async (r) => { await st.updateRecipe(r); closeEdit(r); }}
       />}
-      {cooking && <CookMode recipe={cooking} scale={guestMeal(cooking)?.factor} units={units} onUnits={setUnits} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}
+      {cooking && <CookMode recipe={cooking} scale={scaledMeal(cooking)?.factor} units={units} onUnits={setUnits} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}
       {rating && <RatePrompt
         rating={rating} people={st.people} onClose={() => setRating(null)}
         onCooked={(ratings, date) => { st.logCook(rating.recipe.id, ratings, date); setRating(null); }}
