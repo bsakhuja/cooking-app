@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { draftFromRecipe, editRecipe, EMPTY_DRAFT, insertSection, recipeFromDraft, samePage, type Draft } from './core/draft';
 import { bookmarklet } from './core/recipe-page';
+import { RECIPE_FILES } from './core/recipe-file';
 import { addTags, TagField } from './Tags';
 import type { Recipe } from './core/types';
 
@@ -12,11 +13,12 @@ interface Props {
   existing: Recipe[];
   importUrl?: (url: string) => Promise<Draft>;
   onSave: (recipe: Recipe) => Promise<void>;
+  onFiles?: (files: File[]) => void; // recipes exported from another app; saved without review
   onClose: () => void;
 }
 
-/** Add a recipe (from a link or typed in) or edit one; the person always reviews the text before it is saved. */
-export function AddRecipe({ initial, editing, onUpdate, existing, importUrl, onSave, onClose }: Props) {
+/** Add a recipe (from a link, a file or typed in) or edit one. Text from a link is always reviewed before it is saved. */
+export function AddRecipe({ initial, editing, onUpdate, existing, importUrl, onSave, onClose, onFiles }: Props) {
   const [d, setD] = useState<Draft>(() => initial ?? (editing ? draftFromRecipe(editing) : EMPTY_DRAFT));
   const [typedTag, setTypedTag] = useState('');
   const [link, setLink] = useState('');
@@ -79,6 +81,11 @@ export function AddRecipe({ initial, editing, onUpdate, existing, importUrl, onS
             <p>Make a bookmark in your browser and paste this as its address. Then, on a recipe page where you are signed in, open the bookmark. The recipe opens here to review.</p>
             <button type="button" onClick={() => navigator.clipboard.writeText(bookmarklet(location.origin)).then(() => setMsg('Copied.'))}>Copy “Save recipe” bookmark</button>
           </details>
+        </>}
+        {onFiles && !editing && !initial && <>
+          <label className="btn">Import from a file<input type="file" multiple accept={RECIPE_FILES} hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>
+          <small>For recipes exported from another app: Crouton, Paprika or Mela, or schema.org recipe JSON. You can choose many at once, and they are saved straight to your library.</small>
+          <small>Or type one in:</small>
         </>}
         <form className="settings" onSubmit={save}>
           {field('title', 'Title', { required: true })}
