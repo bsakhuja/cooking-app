@@ -6,6 +6,10 @@ Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person r
     npm install && npm run dev     # run locally on sample data (localStorage)
     npm test                       # tests, including database access rules
 
+## Favorites
+Tap the heart on a recipe. Favorites are shared by the household, have their own filter and search word, and are
+slightly preferred by the weekly draft. Needs `supabase/migrations/0009_favorites.sql`.
+
 ## Search
 The search boxes take plain language: "quick chicken we haven't made, no mushrooms", "favorites under an hour",
 "tofu or chickpea dinner". The rules are in `src/core/search.ts` (no AI service). Leaving food out is a text match,

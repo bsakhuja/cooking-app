@@ -3,6 +3,7 @@ import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { allTags, autoMatches } from './core/tags';
 import { describeQuery, search } from './core/search';
+import { SearchInput } from './SearchInput';
 import { removeAuto, restoreAuto, tagCounts } from './core/tag-edit';
 import { TagManager } from './TagManager';
 import { today, useStore } from './store';
@@ -27,7 +28,7 @@ import { forgetThumb, Icon, Thumb, type IconName } from './ui';
 import { Loading } from './Loading';
 import { Appearance } from './Appearance';
 import { nightLabel, upcomingDinners } from './core/upcoming';
-import { nextGuestMeal } from './core/guests';
+import { nextScaledMeal } from './core/servings';
 import { GuestList } from './Guests';
 import { UpcomingDinners } from './Upcoming';
 
@@ -41,8 +42,9 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [units, setUnits] = useUnits();
   const [cooking, setCooking] = useState<Recipe | null>(null);
   const [q, setQ] = useState('');
-  const [tag, setTag] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
   const [only, setOnly] = useState<CookStatus | ''>('');
+  const [favs, setFavs] = useState(false);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
@@ -82,21 +84,24 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const rules = st.settings.tagRules;
   const tags = useMemo(() => tagCounts(st.recipes, rules).map((c) => c.tag), [st.recipes, rules]);
   // A renamed or deleted tag no longer filters anything.
-  const picked = tags.includes(tag) ? tag : '';
+  const picked = useMemo(() => chosen.filter((t) => tags.includes(t)), [chosen, tags]);
   const groups = useMemo(() => {
     const g: Record<CookStatus, Recipe[]> = { cooked: [], planned: [], 'not-cooked': [] };
     for (const { recipe: r } of search(st.recipes, q, { log: st.log, plan: st.plan, settings: st.settings, today: today() })) {
-      if (picked && !allTags(r, rules).some((t) => t.toLowerCase() === picked.toLowerCase())) continue;
+      if (favs && !r.favorite) continue;
+      // Every chosen tag has to be there.
+      const mine = picked.length ? allTags(r, rules).map((t) => t.toLowerCase()) : [];
+      if (!picked.every((t) => mine.includes(t.toLowerCase()))) continue;
       g[recipeStatus(r, st.log, st.plan)].push(r);
     }
     return g;
-  }, [st.recipes, st.log, st.plan, st.settings, rules, q, picked]);
+  }, [st.recipes, st.log, st.plan, st.settings, rules, q, picked, favs]);
   const understood = describeQuery(q);
 
   const now = today();
   const upcoming = upcomingDinners(st.plan, st.recipes, now);
-  const guestMeal = (r: Recipe) => nextGuestMeal(r, now, st.weeks, st.plan, st.settings);
-  const openGuests = open ? guestMeal(open) : undefined;
+  const scaledMeal = (r: Recipe) => nextScaledMeal(r, now, st.weeks, st.plan, st.settings);
+  const openScaled = open ? scaledMeal(open) : undefined;
 
   // Some apps export one file per recipe, so accept many at once and read them one by one.
   async function onFiles(files: File[]) {
@@ -175,19 +180,21 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
         </div>
         <div className="search">
-          <input className="search" type="search" aria-label="Search recipes" placeholder={st.loading ? 'Search' : `Search ${st.recipes.length.toLocaleString()} recipes: “quick chicken”`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput value={q} onChange={setQ} />
           {understood.length > 0 && <p className="dim understood" role="status">Showing: {understood.join(' · ')}</p>}
         </div>
         <div className="chips">
           <button aria-pressed={!only} onClick={() => setOnly('')}>All</button>
           {STATUS_ORDER.map((s) => <button key={s} aria-pressed={only === s} onClick={() => setOnly(s)}>{STATUS_LABEL[s]}</button>)}
-          <select aria-label="Tag" value={picked} onChange={(e) => setTag(e.target.value)}>
-            <option value="">All tags</option>
-            {tags.map((t) => <option key={t}>{t}</option>)}
+          <button aria-pressed={favs} onClick={() => setFavs(!favs)}>♥ Favorites</button>
+          <select aria-label="Filter by tag" value="" onChange={(e) => setChosen([...picked, e.target.value])}>
+            <option value="" disabled>{picked.length ? 'Add a tag' : 'Tags'}</option>
+            {tags.filter((t) => !picked.includes(t)).map((t) => <option key={t}>{t}</option>)}
           </select>
+          {picked.map((t) => <button key={t} aria-pressed aria-label={`Remove the ${t} filter`} onClick={() => setChosen(picked.filter((x) => x !== t))}>{t} ×</button>)}
         </div>
       </header>}
-      {view === 'Library' && !st.loading && upcoming.length > 0 && !q && !picked && !only &&
+      {view === 'Library' && !st.loading && upcoming.length > 0 && !q && !picked.length && !only && !favs &&
         <UpcomingDinners dinners={upcoming} today={now} photos={st.photos} onOpen={setOpen} />}
       {msg && <p className="msg">{msg}</p>}
       {st.error && <p className="msg">{st.error}</p>}
@@ -212,6 +219,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                     <span className="pic">
                       <Thumb store={st.photos} id={r.id} title={r.title} count={r.photoCount} />
                       {s === 'planned' ? <span className="badge hot">Planned</span> : stars(r, st.log) ? <span className="badge">★ {stars(r, st.log)}</span> : null}
+                      {r.favorite && <span className="heart" role="img" aria-label="Favorite">♥</span>}
                     </span>
                     <b>{r.title}</b>
                     <small>{[r.totalMinutes && `${r.totalMinutes} min`, r.sourceType, ...allTags(r, rules)].filter(Boolean).join(' · ')}</small>
@@ -237,7 +245,11 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                   }}
                 />
               </div>
-              <h3>{open.title}</h3>
+              <div className="title-row">
+                <h3>{open.title}</h3>
+                <button type="button" className="fav" aria-label="Favorite" aria-pressed={!!open.favorite}
+                  onClick={() => { st.setFavorite(open.id, !open.favorite); setOpen({ ...open, favorite: !open.favorite }); }}>{open.favorite ? '♥' : '♡'}</button>
+              </div>
               <p className="pills">
                 {[STATUS_LABEL[recipeStatus(open, st.log, st.plan)], open.totalMinutes && `${open.totalMinutes} min`, open.servings && `Serves ${open.servings}`, stars(open, st.log) && `★ ${stars(open, st.log)}`, ...open.tags]
                   .filter(Boolean).map((x, n) => <span key={n}>{x}</span>)}
@@ -277,8 +289,8 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
             </div>
             <div className="recipe-text">
               <div className="step-head"><h4>Ingredients</h4><UnitSelect units={units} onChange={setUnits} /></div>
-              {openGuests && <p className="msg">Amounts are for {openGuests.people}: {nightLabel(openGuests.date, now)} with {openGuests.label}.</p>}
-              <IngredientList items={open.ingredients} factor={openGuests?.factor} units={units} />
+              {openScaled && <p className="msg">Scaled to make {Math.round(openScaled.makes * 10) / 10}: {nightLabel(openScaled.date, now)}{openScaled.label && ` with ${openScaled.label}`}.</p>}
+              <IngredientList items={open.ingredients} factor={openScaled?.factor} units={units} />
               {byWeight(units) && <WeightNote />}
               <h4>Steps</h4>
               {stepGroups(open.steps).map((group) => (
@@ -305,7 +317,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         key={editing.id} initial={fresh} editing={editing} existing={st.recipes} onClose={() => closeEdit(editing)}
         onSave={async (r) => { await st.updateRecipe(r); closeEdit(r); }}
       />}
-      {cooking && <CookMode recipe={cooking} scale={guestMeal(cooking)?.factor} units={units} onUnits={setUnits} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}
+      {cooking && <CookMode recipe={cooking} scale={scaledMeal(cooking)?.factor} units={units} onUnits={setUnits} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}
       {rating && <RatePrompt
         rating={rating} people={st.people} onClose={() => setRating(null)}
         onCooked={(ratings, date) => { st.logCook(rating.recipe.id, ratings, date); setRating(null); }}

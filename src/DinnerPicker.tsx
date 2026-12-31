@@ -3,6 +3,7 @@ import { conflicts, type Guest } from './core/guests';
 import { isDinner, type DraftSlot } from './core/planner';
 import { describeQuery, search } from './core/search';
 import { recipeStatus, stars } from './core/status';
+import { SearchInput } from './SearchInput';
 import { today, type Store } from './store';
 import { Thumb } from './ui';
 
@@ -35,7 +36,7 @@ export function DinnerPicker({ title, st, guests, avoid, onDay, planned, suggest
       <div className="picker" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
         <button className="close" onClick={onClose}>Cancel</button>
         <h3>{title}</h3>
-        <input className="search" type="search" autoFocus aria-label="Search recipes" placeholder="e.g. “quick chicken, no mushrooms”" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchInput autoFocus value={q} onChange={setQ} />
         {understood.length > 0 && <p className="dim understood" role="status">Showing: {understood.join(' · ')}</p>}
         <button onClick={() => { const s = suggestion(); if (s) onPick(s.recipeId, s.reason); else setNone(true); }}>Pick one for me</button>
         {none && <p className="msg">Nothing else fits the planner's rules. Choose one below.</p>}

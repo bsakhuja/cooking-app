@@ -46,7 +46,7 @@ const summary = (r: Recipe, log: CookLogEntry[], plan: PlanSlot[], settings: Set
   const cooks = log.filter((e) => e.recipeId === r.id);
   return {
     id: r.id, title: r.title, status: recipeStatus(r, log, plan), tags: allTags(r, settings.tagRules), source: r.sourceType,
-    rating: stars(r, log), minutes: r.totalMinutes, lastCooked: cooks.map((e) => e.date).sort().at(-1),
+    rating: stars(r, log), favorite: r.favorite, minutes: r.totalMinutes, lastCooked: cooks.map((e) => e.date).sort().at(-1),
   };
 };
 
