@@ -264,3 +264,6 @@ main>.settings .settings{padding:0}
 .brand i{color:var(--rose);font-weight:500}
 .appearance{display:flex;flex-direction:column;gap:8px;max-width:640px;margin:0 auto 16px;border:1px solid var(--line);border-radius:22px;padding:20px}
 .appearance .chips{align-items:center}.appearance .chips+b{margin-top:8px}
+.settings ol,.settings ul{margin:0;padding-left:22px}.settings li{margin:6px 0}.settings summary{cursor:pointer;font-weight:600;min-height:32px}
+.settings details>.settings{margin-top:10px}.settings code{overflow-wrap:anywhere}
+.steps input{display:block;width:100%;margin:8px 0;box-sizing:border-box}
