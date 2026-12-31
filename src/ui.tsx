@@ -7,6 +7,14 @@ const shade = (id: string, top: string, bottom: string) => (
 );
 
 const ICONS = {
+  Home: <>
+    <defs>{shade('tab-roof', '#a34a8a', '#5a2550')}</defs>
+    <path d="M13 29h38v27a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3z" fill="#f3e3cc" />
+    <rect x="42" y="11" width="7" height="13" fill="#5a2550" />
+    <path d="M6 31 32 8l26 23-4 5-22-19-22 19z" fill="url(#tab-roof)" stroke="#ffffff40" />
+    <path d="M26 59V44a6 6 0 0 1 12 0v15z" fill="#b3264f" />
+    <circle cx="34" cy="50" r="1.6" fill="#f7ecd6" />
+  </>,
   Recipes: <>
     <defs>{shade('tab-book', '#a34a8a', '#5a2550')}</defs>
     <rect x="12" y="10" width="42" height="48" rx="4" fill="#2f1029" />

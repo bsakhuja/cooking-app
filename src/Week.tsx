@@ -15,8 +15,8 @@ const SCALES = [0.5, 1, 1.5, 2, 2.5, 3, 4];
 const label = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => void }) {
-  const [start, setStart] = useState(() => weekStart(today()));
+export function WeekView({ st, onOpen, from }: { st: Store; onOpen: (r: Recipe) => void; from?: string }) {
+  const [start, setStart] = useState(() => from ?? weekStart(today()));
   const [picking, setPicking] = useState<{ date: string; from?: string } | null>(null);
   const [leftoverDay, setLeftoverDay] = useState<string | null>(null);
   const [guestDay, setGuestDay] = useState<string | null>(null);

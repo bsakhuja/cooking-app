@@ -26,13 +26,13 @@ import { UnitSelect, useUnits } from './UnitSelect';
 import { forgetThumb, Icon, Thumb, type IconName } from './ui';
 import { Loading } from './Loading';
 import { Appearance } from './Appearance';
-import { nightLabel, upcomingDinners } from './core/upcoming';
+import { nightLabel } from './core/upcoming';
 import { nextScaledMeal } from './core/servings';
 import { GuestList } from './Guests';
-import { UpcomingDinners } from './Upcoming';
+import { dismissRating, HomeView } from './Home';
 
-const TABS = ['Library', 'Week', 'Groceries', 'History', 'Settings'] as const;
-const TAB_NAME: Record<(typeof TABS)[number], IconName> = { Library: 'Recipes', Week: 'Week', Groceries: 'Groceries', History: 'History', Settings: 'Settings' };
+const TABS = ['Home', 'Library', 'Week', 'Groceries', 'History', 'Settings'] as const;
+const TAB_NAME: Record<(typeof TABS)[number], IconName> = { Home: 'Home', Library: 'Recipes', Week: 'Week', Groceries: 'Groceries', History: 'History', Settings: 'Settings' };
 // Read once at load: the "Save recipe" bookmark hands the recipe over in the address.
 const bookmarked = draftFromHash(location.hash);
 
@@ -48,7 +48,8 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
   const [rating, setRating] = useState<Rating | null>(null);
-  const [view, setView] = useState<(typeof TABS)[number]>('Library');
+  const [view, setView] = useState<(typeof TABS)[number]>('Home');
+  const [weekShown, setWeekShown] = useState<string>(); // the week to open on, when Home sends you there
   const [adding, setAdding] = useState(!!bookmarked);
   const [prefill, setPrefill] = useState(bookmarked);
   useEffect(() => {
@@ -98,7 +99,6 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const understood = describeQuery(q);
 
   const now = today();
-  const upcoming = upcomingDinners(st.plan, st.recipes, now);
   const scaledMeal = (r: Recipe) => nextScaledMeal(r, now, st.weeks, st.plan, st.settings);
   const openScaled = open ? scaledMeal(open) : undefined;
 
@@ -172,7 +172,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
     <main>
       <nav className="tabs">
         <span className="brand">Simmer <i>&amp;</i> Fig</span>
-        {TABS.map((t) => <button key={t} aria-current={view === t ? 'page' : undefined} onClick={() => { setView(t); window.scrollTo(0, 0); }}><Icon name={TAB_NAME[t]} />{TAB_NAME[t]}</button>)}
+        {TABS.map((t) => <button key={t} aria-current={view === t ? 'page' : undefined} onClick={() => { setWeekShown(undefined); setView(t); window.scrollTo(0, 0); }}><Icon name={TAB_NAME[t]} />{TAB_NAME[t]}</button>)}
       </nav>
       {view === 'Library' && <header className="library-head">
         <h1>Recipes</h1>
@@ -196,12 +196,12 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           {picked.map((t) => <button key={t} aria-pressed aria-label={`Remove the ${t} filter`} onClick={() => setChosen(picked.filter((x) => x !== t))}>{t} ×</button>)}
         </div>
       </header>}
-      {view === 'Library' && !st.loading && upcoming.length > 0 && !q && !picked.length && !only && !favs &&
-        <UpcomingDinners dinners={upcoming} today={now} photos={st.photos} onOpen={setOpen} />}
       {msg && <p className="msg">{msg}</p>}
       {st.error && <p className="msg">{st.error}</p>}
       {st.loading && !st.error && <Loading />}
-      {!st.loading && view === 'Week' && <WeekView st={st} onOpen={setOpen} />}
+      {!st.loading && view === 'Home' && <HomeView st={st} onOpen={setOpen} onCook={setCooking} onRate={setRating}
+        onWeek={(start) => { setWeekShown(start); setView('Week'); window.scrollTo(0, 0); }} onAdd={() => setAdding(true)} />}
+      {!st.loading && view === 'Week' && <WeekView st={st} from={weekShown} onOpen={setOpen} />}
       {!st.loading && view === 'Groceries' && <Groceries st={st} store={api?.grocery} />}
       {!st.loading && view === 'History' && <HistoryView st={st} onOpen={setOpen} />}
       {!st.loading && view === 'Settings' && <Appearance />}
@@ -321,7 +321,13 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {cooking && <CookMode recipe={cooking} scale={scaledMeal(cooking)?.factor} units={units} onUnits={setUnits} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}
       {rating && <RatePrompt
         rating={rating} people={st.people} onClose={() => setRating(null)}
-        onCooked={(ratings, date) => { st.logCook(rating.recipe.id, ratings, date); setRating(null); }}
+        onNotCooked={rating.entry && (() => { st.removeLog(rating.entry!.id); setRating(null); })}
+        onCooked={(ratings, date) => {
+          if (!rating.entry) st.logCook(rating.recipe.id, ratings, date);
+          else if (Object.keys(ratings).length) st.rateCook(rating.entry, ratings, date);
+          else dismissRating(rating.entry.id);
+          setRating(null);
+        }}
         onStars={(n, date) => {
           const id = rating.recipe.id;
           if (n) st.rate(id, n);
