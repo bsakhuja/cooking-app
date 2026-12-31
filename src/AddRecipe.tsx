@@ -1,13 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { draftFromRecipe, editRecipe, EMPTY_DRAFT, insertSection, recipeFromDraft, type Draft } from './core/draft';
+import { draftFromRecipe, editRecipe, EMPTY_DRAFT, insertSection, recipeFromDraft, samePage, type Draft } from './core/draft';
 import { bookmarklet } from './core/recipe-page';
 import { addTags, TagField } from './Tags';
 import type { Recipe } from './core/types';
 
 interface Props {
-  initial: Draft | null; // from the "Save recipe" bookmark
+  initial: Draft | null; // from the "Save recipe" bookmark, or a re-import
   editing?: Recipe; // change this recipe instead of adding one
+  onUpdate?: (recipe: Recipe, page: Draft) => void; // the link is already saved: refresh that recipe instead
   existing: Recipe[];
   importUrl?: (url: string) => Promise<Draft>;
   onSave: (recipe: Recipe) => Promise<void>;
@@ -15,14 +16,14 @@ interface Props {
 }
 
 /** Add a recipe (from a link or typed in) or edit one; the person always reviews the text before it is saved. */
-export function AddRecipe({ initial, editing, existing, importUrl, onSave, onClose }: Props) {
-  const [d, setD] = useState<Draft>(() => (editing ? draftFromRecipe(editing) : initial ?? EMPTY_DRAFT));
+export function AddRecipe({ initial, editing, onUpdate, existing, importUrl, onSave, onClose }: Props) {
+  const [d, setD] = useState<Draft>(() => initial ?? (editing ? draftFromRecipe(editing) : EMPTY_DRAFT));
   const [typedTag, setTypedTag] = useState('');
   const [link, setLink] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const knownTags = [...new Set(existing.flatMap((r) => r.tags))].sort();
-  const twin = d.sourceUrl && existing.find((r) => r.id !== editing?.id && r.sourceUrl === d.sourceUrl);
+  const twin = d.sourceUrl && existing.find((r) => r.id !== editing?.id && !!r.sourceUrl && samePage(r.sourceUrl, d.sourceUrl));
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -66,7 +67,8 @@ export function AddRecipe({ initial, editing, existing, importUrl, onSave, onClo
   return (
     <aside className="sheet">
       <div className="settings">
-        <h3>{editing ? 'Edit recipe' : 'Add a recipe'}</h3>
+        <h3>{!editing ? 'Add a recipe' : initial ? 'Re-import recipe' : 'Edit recipe'}</h3>
+        {editing && initial && <p>Ingredients, steps, servings and time now match the source page. Check them, then save. Your title, tags, notes, rating and photos are kept.</p>}
         {importUrl && !editing && <>
           <form className="actions" onSubmit={fetchLink}>
             <input type="url" required placeholder="Paste a recipe link" value={link} onChange={(e) => setLink(e.target.value)} />
@@ -89,10 +91,10 @@ export function AddRecipe({ initial, editing, existing, importUrl, onSave, onClo
           <small>Protein, cuisine, season and course are also tagged automatically. A tag you add replaces the automatic one of that kind.</small>
           {field('sourceUrl', 'Source link', { type: editing?.sourceUrl && !/^https?:\/\/\S+$/i.test(editing.sourceUrl) ? 'text' : 'url' })}
           {area('notes', 'Notes', 3)}
-          {twin && <p className="msg">You already have “{twin.title}” from this link.</p>}
+          {twin && <p className="msg">You already have “{twin.title}” from this link. {onUpdate && <button type="button" className="link" onClick={() => onUpdate(twin, d)}>Update that recipe instead</button>}</p>}
           {msg && <p className="msg">{msg}</p>}
           <div className="actions">
-            <button className="primary grow" disabled={busy || !d.title.trim()}>{editing ? 'Save changes' : 'Save recipe'}</button>
+            <button className="primary grow" disabled={busy || !d.title.trim()}>{editing ? 'Save changes' : twin ? 'Save as new recipe' : 'Save recipe'}</button>
             <button type="button" onClick={onClose}>Cancel</button>
           </div>
         </form>
