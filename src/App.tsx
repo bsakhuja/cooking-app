@@ -3,6 +3,7 @@ import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { allTags, autoMatches } from './core/tags';
 import { describeQuery, search } from './core/search';
+import { SearchInput } from './SearchInput';
 import { removeAuto, restoreAuto, tagCounts } from './core/tag-edit';
 import { TagManager } from './TagManager';
 import { today, useStore } from './store';
@@ -177,7 +178,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
         </div>
         <div className="search">
-          <input className="search" type="search" aria-label="Search recipes" placeholder={st.loading ? 'Search' : `Search ${st.recipes.length.toLocaleString()} recipes: “quick chicken”`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput value={q} onChange={setQ} />
           {understood.length > 0 && <p className="dim understood" role="status">Showing: {understood.join(' · ')}</p>}
         </div>
         <div className="chips">
