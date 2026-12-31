@@ -23,6 +23,8 @@ import { UnitSelect, useUnits } from './UnitSelect';
 import { forgetThumb, Icon, Thumb, type IconName } from './ui';
 import { Loading } from './Loading';
 import { Appearance } from './Appearance';
+import { upcomingDinners } from './core/upcoming';
+import { UpcomingDinners } from './Upcoming';
 
 const TABS = ['Library', 'Week', 'Groceries', 'History', 'Settings'] as const;
 const TAB_NAME: Record<(typeof TABS)[number], IconName> = { Library: 'Recipes', Week: 'Week', Groceries: 'Groceries', History: 'History', Settings: 'Settings' };
@@ -64,8 +66,8 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
     return g;
   }, [st.recipes, st.log, st.plan, rules, q, picked]);
 
-  const dinner = st.plan.find((p) => p.meal === 'dinner' && p.date === today());
-  const tonight = st.recipes.find((r) => r.id === dinner?.recipeId);
+  const now = today();
+  const upcoming = upcomingDinners(st.plan, st.recipes, now);
 
   // A Crouton export is one .crumb file per recipe, so accept many at once and read them one by one.
   async function onFiles(files: File[]) {
@@ -156,11 +158,8 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           </select>
         </div>
       </header>}
-      {view === 'Library' && !st.loading && tonight && !q && !picked && !only && <button className={tonight.photoCount ? 'tonight pictured' : 'tonight'} onClick={() => setOpen(tonight)}>
-        {!!tonight.photoCount && <Thumb key={tonight.id} store={st.photos} id={tonight.id} title={tonight.title} count={tonight.photoCount} large />}
-        <small>Tonight</small>
-        <b>{tonight.title}</b>
-      </button>}
+      {view === 'Library' && !st.loading && upcoming.length > 0 && !q && !picked && !only &&
+        <UpcomingDinners dinners={upcoming} today={now} photos={st.photos} onOpen={setOpen} />}
       {msg && <p className="msg">{msg}</p>}
       {st.error && <p className="msg">{st.error}</p>}
       {st.loading && !st.error && <Loading />}
