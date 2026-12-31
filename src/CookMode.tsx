@@ -71,7 +71,7 @@ export function CookMode({ recipe, units, onUnits, onClose, onDone }: CookProps)
   const written = steps[step]?.text ?? 'This recipe has no steps.';
   const usRecipe = usesUsUnits([...recipe.ingredients.map((i) => i.quantity), ...recipe.steps]);
   const text = convertText(written, units, usRecipe);
-  const needed = ingredientsForStep(written, recipe.ingredients);
+  const needed = ingredientsForStep(written, recipe.ingredients, steps[step]?.section);
 
   function startTimer(label: string, seconds: number) {
     alarm.unlock();

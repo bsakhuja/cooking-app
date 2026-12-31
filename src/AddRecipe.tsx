@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { draftFromRecipe, editRecipe, EMPTY_DRAFT, recipeFromDraft, type Draft } from './core/draft';
+import { useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { draftFromRecipe, editRecipe, EMPTY_DRAFT, insertSection, recipeFromDraft, type Draft } from './core/draft';
 import { bookmarklet } from './core/recipe-page';
 import { addTags, TagField } from './Tags';
 import type { Recipe } from './core/types';
@@ -47,6 +48,21 @@ export function AddRecipe({ initial, editing, existing, importUrl, onSave, onClo
     <label>{label}<textarea rows={rows} value={d[name]} onChange={(e) => setD({ ...d, [name]: e.target.value })} /></label>
   );
 
+  const boxes = useRef<Partial<Record<keyof Draft, HTMLTextAreaElement | null>>>({});
+  const addSection = (name: 'ingredients' | 'steps') => {
+    const box = boxes.current[name]!;
+    const next = insertSection(d[name], box.selectionStart);
+    flushSync(() => setD({ ...d, [name]: next.text }));
+    box.focus();
+    box.setSelectionRange(next.start, next.end);
+  };
+  const sectioned = (name: 'ingredients' | 'steps', label: string) => (
+    <div className="sectioned">
+      <label>{label}<textarea ref={(el) => { boxes.current[name] = el; }} rows={8} value={d[name]} onChange={(e) => setD({ ...d, [name]: e.target.value })} /></label>
+      <button type="button" onClick={() => addSection(name)}>+ Add section</button>
+    </div>
+  );
+
   return (
     <aside className="sheet">
       <div className="settings">
@@ -64,8 +80,9 @@ export function AddRecipe({ initial, editing, existing, importUrl, onSave, onClo
         </>}
         <form className="settings" onSubmit={save}>
           {field('title', 'Title', { required: true })}
-          {area('ingredients', 'Ingredients, one per line (start a section with ##)', 8)}
-          {area('steps', 'Steps, one per line', 8)}
+          {sectioned('ingredients', 'Ingredients, one per line')}
+          {sectioned('steps', 'Steps, one per line')}
+          <small>A line starting with ## is a section heading, such as “## Batter”. Use the same name for ingredients and steps, and cook mode shows the right ones together.</small>
           {field('servings', 'Servings', { type: 'number', min: 0, step: 'any' })}
           {field('totalMinutes', 'Total minutes', { type: 'number', min: 0, step: 'any' })}
           <TagField value={d.tags} typed={typedTag} known={knownTags} onTyped={setTypedTag} onChange={(tags) => setD((p) => ({ ...p, tags }))} />

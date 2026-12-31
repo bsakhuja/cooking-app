@@ -61,3 +61,27 @@ describe('ingredientsForStep', () => {
     expect(match('Blend all the ingredients.')).toHaveLength(13);
   });
 });
+
+describe('ingredientsForStep with sections', () => {
+  const cake = [
+    { name: 'Batter', section: true },
+    { name: 'sugar', quantity: '1 cup' },
+    { name: 'eggs', quantity: '2' },
+    { name: 'For the frosting:' },
+    { name: 'powdered sugar', quantity: '2 cups' },
+    { name: 'butter', quantity: '4 oz' },
+  ];
+  const found = (step: string, section?: string) => ingredientsForStep(step, cake, section).map((x) => x.ingredient.name);
+
+  it('prefers the ingredient under the same heading as the step', () => {
+    expect(found('Add the sugar.', 'Make the batter')).toEqual(['sugar']);
+    expect(found('Add the sugar.', 'Frosting')).toEqual(['powdered sugar']);
+    expect(found('Add the sugar.')).toEqual(['sugar', 'powdered sugar']);
+  });
+  it('still finds an ingredient listed only under another heading', () => {
+    expect(found('Beat in the butter.', 'Batter')).toEqual(['butter']);
+  });
+  it('limits "all the ingredients" to the heading', () => {
+    expect(found('Beat all the ingredients.', 'Frosting')).toEqual(['powdered sugar', 'butter']);
+  });
+});
