@@ -140,6 +140,7 @@ legend{font-weight:700;padding:0 6px}
 .picker .close{float:right}.picker .search{width:100%;margin-bottom:8px}.picker ul{margin-top:12px}.picker li{padding:6px 0}
 .days .add-dinner{align-self:flex-start;min-height:36px;padding:4px 16px;font-size:.85rem}
 .days .add-dinner.more{background:none;padding:4px 0;min-height:28px;font-weight:500;text-decoration:underline}
+.slot>small{display:block}
 .slot-actions{flex-wrap:wrap;display:flex;gap:8px;margin-top:8px}.slot-actions button{min-height:36px;padding:4px 16px;font-size:.85rem}
 .dim{color:var(--mut);font-weight:600}
 .out{font-size:.85rem;color:var(--mut);display:flex;align-items:center;gap:6px;align-self:flex-end;min-height:32px}
