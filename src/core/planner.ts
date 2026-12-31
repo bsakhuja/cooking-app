@@ -26,7 +26,12 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export interface DraftSlot { date: string; recipeId: string; reason: string }
-export interface Week { guests: string; dinnersOut: string[]; draft: DraftSlot[] | null }
+export interface Week {
+  guests: string;
+  dinnersOut: string[];
+  draft: DraftSlot[] | null;
+  leftovers?: Record<string, { from: string; recipeId?: string }>; // by the day that eats them
+}
 export const EMPTY_WEEK: Week = { guests: '', dinnersOut: [], draft: null };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -124,7 +129,7 @@ function pick(pool: Candidate[], wantNew: boolean, proteins: (string | undefined
 
 /** Cooking nights spread across the days at home, so leftovers fill the gaps. */
 export function cookingNights(start: string, settings: Settings, week: Week): string[] {
-  const home = weekDates(start).filter((d) => !week.dinnersOut.includes(d));
+  const home = weekDates(start).filter((d) => !week.dinnersOut.includes(d) && !week.leftovers?.[d]);
   const n = Math.min(Math.max(0, settings.nightsPerWeek), home.length);
   return Array.from({ length: n }, (_, i) => home[Math.floor((i * home.length) / n)]);
 }
@@ -160,6 +165,12 @@ export function suggest(input: PlanInput, slots: DraftSlot[], date: string, repl
   const others = slots.filter((s) => s.date !== date || s.recipeId !== replacing).map((s) => byId.get(s.recipeId)).filter((r) => !!r);
   const c = pick(candidates(input, taken), wantNew, others.map((r) => proteinOf(r, input.settings)));
   return c && { date, recipeId: c.recipe.id, reason: c.reason };
+}
+
+/** The week with one day's leftovers set, or cleared without \`leftover\`. */
+export function withLeftover(week: Week, date: string, leftover?: { from: string; recipeId?: string }): Week {
+  const { [date]: _, ...rest } = week.leftovers ?? {};
+  return { ...week, leftovers: leftover ? { ...rest, [date]: leftover } : rest };
 }
 
 /** Changes one dinner in a draft: replaces `from` with `to`, adds `to` without `from`, removes without `to`. */

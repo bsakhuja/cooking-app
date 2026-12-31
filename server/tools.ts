@@ -63,7 +63,7 @@ export function buildServer(db: SupabaseClient): McpServer {
   });
 
   server.registerTool('get_week', {
-    description: 'Household planning settings plus one week: approved dinners, any draft, guests, dinners out, unmade carry-overs and recent cooks.',
+    description: 'Household planning settings plus one week: approved dinners, any draft, guests, dinners out, leftover nights (plan no dinner on those), unmade carry-overs and recent cooks.',
     inputSchema: { start: date.describe('Any date in the week, YYYY-MM-DD. Weeks start on Monday.') },
     annotations: { readOnlyHint: true },
   }, async (args) => {
@@ -79,7 +79,7 @@ export function buildServer(db: SupabaseClient): McpServer {
     const { notDinner: _ids, tagRules: _tags, ...rules } = settings;
     const week = row ? toWeek(row) : { guests: '', dinnersOut: [], draft: null };
     return json({
-      start, dates, settings: rules, guests: week.guests, dinnersOut: week.dinnersOut, draft: week.draft,
+      start, dates, settings: rules, guests: week.guests, dinnersOut: week.dinnersOut, leftoverNights: Object.keys(week.leftovers ?? {}), draft: week.draft,
       approved: plan.filter((s) => dates.includes(s.date)).map((s) => ({ date: s.date, meal: s.meal, ...named(s.recipeId) })),
       carryOver: carried.map(named),
       cookedSince: log.filter((e) => e.date >= addDays(start, -7 * settings.excludeWeeks)).map((e) => ({ id: e.recipeId, date: e.date, ratings: e.ratings, notes: e.notes })),

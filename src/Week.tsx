@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DinnerPicker } from './DinnerPicker';
-import { addDays, draftWeek, EMPTY_WEEK, suggest, swapSlot, weekDates, weekStart, type PlanInput } from './core/planner';
+import { currentLeftover, leftoverSources, type Leftover } from './core/leftovers';
+import { addDays, draftWeek, EMPTY_WEEK, suggest, swapSlot, weekDates, weekStart, withLeftover, type PlanInput } from './core/planner';
 import type { Recipe } from './core/types';
 import { today, type Store } from './store';
 import { Thumb } from './ui';
@@ -11,6 +12,7 @@ const label = (date: string) =>
 export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => void }) {
   const [start, setStart] = useState(() => weekStart(today()));
   const [picking, setPicking] = useState<{ date: string; from?: string } | null>(null);
+  const [leftoverDay, setLeftoverDay] = useState<string | null>(null);
   const week = st.weeks[start] ?? EMPTY_WEEK;
   const byId = new Map(st.recipes.map((r) => [r.id, r]));
   const dates = weekDates(start);
@@ -24,6 +26,7 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
       ...week,
       dinnersOut: out ? week.dinnersOut.filter((d) => d !== date) : [...week.dinnersOut, date],
       draft: week.draft && (out ? week.draft : week.draft.filter((s) => s.date !== date)),
+      leftovers: out ? week.leftovers : withLeftover(week, date).leftovers,
     });
   };
   const never = (date: string, id: string) => {
@@ -31,6 +34,12 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
     st.saveSettings(settings);
     st.saveWeek(start, { ...week, draft: swapSlot({ ...input, settings }, week.draft!, date, id).filter((s) => s.recipeId !== id) });
   };
+
+  const setLeftover = (date: string, leftover?: Leftover) => {
+    st.saveWeek(start, withLeftover(week, date, leftover));
+    setLeftoverDay(null);
+  };
+  const what = (l: Leftover) => (l.recipeId ? byId.get(l.recipeId)?.title ?? 'Missing recipe' : 'Eating out');
 
   let last: string | undefined; // title of the most recent dinner, for leftover nights
   return (
@@ -47,7 +56,9 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
         {dates.map((date) => {
           const here = slots.filter((s) => s.date === date);
           const out = week.dinnersOut.includes(date);
-          const leftovers = !here.length && !out ? last : undefined;
+          const chosen = !here.length && !out ? week.leftovers?.[date] : undefined;
+          const source = chosen && currentLeftover(chosen, st.weeks, st.plan);
+          const leftovers = !here.length && !out && !chosen ? last : undefined;
           return (
             <li key={date}>
               <small className="date">{label(date)}</small>
@@ -70,7 +81,18 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
               })}
               {leftovers && <span className="dim">Leftovers: {leftovers}</span>}
               {out && <span className="dim">Eating out</span>}
-              <button className={here.length ? 'add-dinner more' : 'add-dinner'} aria-label={`Add a dinner on ${label(date)}`} onClick={() => setPicking({ date })}>{here.length ? '+ Add another' : '+ Add dinner'}</button>
+              {chosen && (
+                <div className="slot">
+                  <b>Leftovers{source && (source.recipeId ? `: ${what(source)}` : ' from eating out')}</b>
+                  {source && <small className="dim">From {label(source.from)}</small>}
+                  <div className="slot-actions">
+                    <button onClick={() => setLeftoverDay(date)}>Change</button>
+                    <button onClick={() => setLeftover(date)}>Remove</button>
+                  </div>
+                </div>
+              )}
+              <button className={here.length || chosen ? 'add-dinner more' : 'add-dinner'} aria-label={`Add a dinner on ${label(date)}`} onClick={() => setPicking({ date })}>{here.length ? '+ Add another' : chosen ? '+ Add dinner instead' : '+ Add dinner'}</button>
+              {!here.length && !out && !chosen && <button className="add-dinner" aria-label={`Leftovers on ${label(date)}`} onClick={() => setLeftoverDay(date)}>Leftovers</button>}
               <label className="out"><input type="checkbox" checked={out} onChange={() => toggleOut(date)} /> out</label>
             </li>
           );
@@ -83,6 +105,26 @@ export function WeekView({ st, onOpen }: { st: Store; onOpen: (r: Recipe) => voi
           <button onClick={() => st.saveWeek(start, { ...week, draft: null })}>Discard</button>
         </> : <button className="primary grow" onClick={() => st.saveWeek(start, { ...week, draft: draftWeek(input) })}>{approved.length ? 'Draft again' : 'Draft this week'}</button>}
       </div>
+      {leftoverDay && (
+        <aside className="sheet" onClick={() => setLeftoverDay(null)}>
+          <div className="picker" role="dialog" aria-label={`Leftovers on ${label(leftoverDay)}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && setLeftoverDay(null)}>
+            <button className="close" autoFocus onClick={() => setLeftoverDay(null)}>Cancel</button>
+            <h3>Leftovers on {label(leftoverDay)}</h3>
+            <p className="dim">Which meal are they from?</p>
+            <ul>
+              {leftoverSources(leftoverDay, st.weeks, st.plan).map((l) => (
+                <li key={`${l.from}|${l.recipeId}`}>
+                  <button className="dish" onClick={() => setLeftover(leftoverDay, l)}>
+                    {l.recipeId && <Thumb store={st.photos} id={l.recipeId} title={what(l)} count={byId.get(l.recipeId)?.photoCount} />}
+                    <span><b>{what(l)}</b><small>{label(l.from)}</small></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {!leftoverSources(leftoverDay, st.weeks, st.plan).length && <p className="dim">Nothing in the seven days before. Add a dinner there, or mark that night as out.</p>}
+          </div>
+        </aside>
+      )}
       {picking && (
         <DinnerPicker
           title={`${picking.from ? 'Change' : 'Add'} dinner, ${label(picking.date)}`}

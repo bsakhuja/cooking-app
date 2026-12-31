@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AUTO_NOTE, dueCooks, handledThrough, historyEdit } from './core/autolog';
 import { parseCrouton, type ImportResult } from './core/crouton';
-import { approve, DEFAULT_SETTINGS, editDraft, EMPTY_WEEK, weekStart, type DraftSlot, type Settings, type Week } from './core/planner';
+import { approve, DEFAULT_SETTINGS, editDraft, EMPTY_WEEK, withLeftover, weekStart, type DraftSlot, type Settings, type Week } from './core/planner';
 import type { TagRules } from './core/tags';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './core/sample';
 import type { CookLogEntry, PlanSlot, Recipe } from './core/types';
@@ -149,8 +149,11 @@ export function useStore(remote?: Remote, people?: string[]) {
       const week = s.weeks[start] ?? EMPTY_WEEK;
       // A night with something to cook is no longer a night out.
       const home = to ? week.dinnersOut.filter((d) => d !== date) : week.dinnersOut;
-      const next = { ...week, dinnersOut: home, draft: week.draft && editDraft(week.draft, date, from, to) };
-      const weekChanged = !!week.draft || home.length !== week.dinnersOut.length;
+      // Cooking on a day also replaces any leftovers chosen for it.
+      const hadLeftovers = !!to && !!week.leftovers?.[date];
+      const base = hadLeftovers ? withLeftover(week, date) : week;
+      const next = { ...base, dinnersOut: home, draft: week.draft && editDraft(week.draft, date, from, to) };
+      const weekChanged = !!week.draft || hadLeftovers || home.length !== week.dinnersOut.length;
       if (weekChanged) {
         setS((p) => ({ ...p, weeks: { ...p.weeks, [start]: next } }));
         save(remote?.saveWeek(start, next));
