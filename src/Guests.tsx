@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { guestNight, withGuests, type Guest, type GuestNight } from './core/guests';
+import { atHome } from './core/servings';
+import { guestNight, guestsAt, withGuests, type Guest, type GuestNight } from './core/guests';
 import { EMPTY_WEEK } from './core/planner';
 import type { Store } from './store';
 
@@ -30,32 +31,38 @@ export function GuestSheet({ title, st, start, date, onClose }: { title: string;
   const night: GuestNight = guestNight(date, st.weeks) ?? { ids: [], others: 0 };
   const saved = st.settings.guests ?? [];
   const set = (next: GuestNight) => st.saveWeek(start, withGuests(week, date, next));
-  const others = (n: number) => set({ ...night, others: Math.max(0, Math.min(50, Math.floor(n) || 0)) });
+  // One number for everyone coming: ticking a saved guest is part of it, not on top of it.
+  const named = guestsAt(night, st.settings).length;
+  const total = named + night.others;
+  const setTotal = (n: number) => set({ ...night, others: Math.max(0, Math.min(50, Math.floor(n) || 0) - named) });
   return (
     <aside className="sheet" onClick={onClose}>
       <div className="picker" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
         <button className="close" autoFocus onClick={onClose}>Done</button>
         <h3>{title}</h3>
         <div className="others">
-          <span>Extra people</span>
-          <button type="button" aria-label="One fewer" disabled={!night.others} onClick={() => others(night.others - 1)}>−</button>
-          <input type="number" inputMode="numeric" aria-label="Extra people" min={0} max={50} value={night.others || ''} placeholder="0"
-            onChange={(e) => others(Number(e.target.value))} />
-          <button type="button" aria-label="One more" disabled={night.others >= 50} onClick={() => others(night.others + 1)}>+</button>
+          <span>Guests</span>
+          <button type="button" aria-label="One fewer" disabled={total <= named} onClick={() => setTotal(total - 1)}>−</button>
+          <input type="number" inputMode="numeric" aria-label="Number of guests" min={named} max={50} value={total || ''} placeholder="0"
+            onChange={(e) => setTotal(Number(e.target.value))} />
+          <button type="button" aria-label="One more" disabled={total >= 50} onClick={() => setTotal(total + 1)}>+</button>
         </div>
+        <p><b>Cooking for {atHome(st.settings) + total}</b>: {atHome(st.settings)} at home{total > 0 && ` + ${total} ${total === 1 ? 'guest' : 'guests'}`}</p>
         {saved.map((g) => (
           <label key={g.id} className="guest">
             <input type="checkbox" checked={night.ids.includes(g.id)}
-              onChange={(e) => set({ ...night, ids: e.target.checked ? [...night.ids, g.id] : night.ids.filter((id) => id !== g.id) })} />
+              onChange={(e) => set(e.target.checked
+                ? { ids: [...night.ids, g.id], others: Math.max(0, night.others - 1) }
+                : { ...night, ids: night.ids.filter((id) => id !== g.id) })} />
             <span><b>{g.name}</b>{g.avoid.length > 0 && <small>Avoids {g.avoid.join(', ')}</small>}</span>
           </label>
         ))}
-        {saved.length > 0 && <p><small>Count saved guests by ticking them, not in the number above.</small></p>}
+        {saved.length > 0 && <p><small>Ticked guests are included in the number above.</small></p>}
         <details>
           <summary>Save a guest and what they avoid (optional)</summary>
           <AddGuest onAdd={(g) => {
             st.saveSettings({ ...st.settings, guests: [...saved, g] });
-            set({ ...night, ids: [...night.ids, g.id] });
+            set({ ids: [...night.ids, g.id], others: Math.max(0, night.others - 1) });
           }} />
         </details>
         <p><small>{CAUTION}</small></p>

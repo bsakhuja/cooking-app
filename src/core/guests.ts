@@ -3,8 +3,7 @@
  * settings and nights in the week, so neither needs a database change.
  */
 import { EMPTY_WEEK, hasWord, recipeText, weekStart, type Settings, type Week } from './planner.js';
-import { dinnersOn } from './leftovers.js';
-import type { PlanSlot, Recipe } from './types.js';
+import type { Recipe } from './types.js';
 
 export interface Guest { id: string; name: string; avoid: string[] }
 export interface GuestNight { ids: string[]; others: number } // saved guests, plus people without a profile
@@ -47,26 +46,3 @@ export function withGuests(week: Week, date: string, night?: GuestNight): Week {
   return { ...week, guestNights: night && (night.ids.length || night.others) ? { ...rest, [date]: night } : rest };
 }
 
-/**
- * How many to cook for when guests come. The household's own number is its servings setting; without one, the
- * recipe as written is taken to feed the household.
- */
-export const peopleFor = (recipe: Recipe, settings: Settings, extra: number) =>
-  (settings.servings ?? recipe.servings ?? 0) + extra;
-
-export interface GuestMeal { date: string; extra: number; people: number; factor: number; label: string }
-
-/** If the next night this recipe is on, from today, has guests: how much to make. Needs a serving count. */
-export function nextGuestMeal(
-  recipe: Recipe, today: string, weeks: Record<string, Week>, plan: PlanSlot[], settings: Settings,
-): GuestMeal | undefined {
-  const drafted = Object.values(weeks).flatMap((w) => w.draft ?? []);
-  const date = [...new Set([...plan, ...drafted].map((s) => s.date))].filter((d) => d >= today).sort()
-    .find((d) => dinnersOn(d, weeks, plan).includes(recipe.id));
-  if (!date) return undefined;
-  const night = guestNight(date, weeks);
-  const extra = extraPeople(night, settings);
-  if (!extra || !recipe.servings) return undefined;
-  const people = peopleFor(recipe, settings, extra);
-  return { date, extra, people, factor: people / recipe.servings, label: guestLabel(night, settings) };
-}
