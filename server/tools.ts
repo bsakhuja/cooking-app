@@ -26,7 +26,7 @@ async function all(db: SupabaseClient, table: string, columns: string, order: st
 
 async function context(db: SupabaseClient) {
   const home = check(await db.from('households').select('id, settings').maybeSingle()) as { id: string; settings: Partial<Settings> } | null;
-  if (!home) throw new Error('This access token is not valid. Create a new one in the app under Settings, Connect Claude.');
+  if (!home) throw new Error('This access token is not valid. Create a new one in the app under Settings, Connect an AI agent.');
   const [log, plan, weeks] = await Promise.all([
     all(db, 'cook_log', '*', 'id').then((x) => x.map(toLog)),
     all(db, 'plan_slots', '*', 'date').then((x) => x.map(toSlot)),

@@ -73,7 +73,7 @@ export function AddRecipe({ initial, editing, existing, importUrl, onSave, onClo
             <button disabled={busy}>Import</button>
           </form>
           <details>
-            <summary>NYT Cooking, or a site that refuses</summary>
+            <summary>A site that refuses the link</summary>
             <p>Make a bookmark in your browser and paste this as its address. Then, on a recipe page where you are signed in, open the bookmark. The recipe opens here to review.</p>
             <button type="button" onClick={() => navigator.clipboard.writeText(bookmarklet(location.origin)).then(() => setMsg('Copied.'))}>Copy “Save recipe” bookmark</button>
           </details>

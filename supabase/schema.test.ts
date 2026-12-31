@@ -1,4 +1,5 @@
 // Runs the migration against in-process Postgres with a minimal stand-in for Supabase auth.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -34,7 +35,7 @@ beforeAll(async () => {
     grant select, insert, update, delete on storage.objects to authenticated;
     insert into auth.users (id, email) values ('${A}', 'a@example.com'), ('${B}', 'b@example.com'), ('${C}', 'c@example.com');
   `);
-  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql', '0006_household_members.sql', '0007_explicit_invites_and_limits.sql'])
+  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql', '0006_household_members.sql', '0007_explicit_invites_and_limits.sql', '0008_oauth.sql'])
     await db.exec(readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
   await as(A, 'a@example.com');
   home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
@@ -43,6 +44,44 @@ beforeAll(async () => {
     insert into cook_log (household_id, recipe_id, date) values ('${home}', 'r1', '2026-01-01');
     insert into household_invites values ('${home}', 'b@example.com', 'Person B');
   `);
+});
+
+describe('oauth codes', () => {
+  const verifier = 'v'.repeat(43);
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const approve = async () => (await db.query<{ c: string }>(`select oauth_approve('app_x', 'https://a/cb', '${challenge}') c`)).rows[0].c;
+  const exchange = async (code: string, hash: string, v = verifier, client = 'app_x', uri = 'https://a/cb') => {
+    await db.exec(`reset role; set test.uid = ''; set role anon;`);
+    return (await db.query<{ ok: boolean }>(`select oauth_exchange('${code}', '${v}', '${client}', '${uri}', '${hash.repeat(64)}') ok`)).rows[0].ok;
+  };
+  const owner = () => as(A, 'a@example.com');
+
+  it('turns an approved code into a token exactly once', async () => {
+    await owner();
+    const code = await approve();
+    expect(await exchange(code, '1')).toBe(true);
+    expect(await exchange(code, '2')).toBe(false);
+    await owner();
+    expect((await db.query(`select created_by from access_tokens where token_hash = '${'1'.repeat(64)}'`)).rows).toEqual([{ created_by: A }]);
+  });
+  it('rejects a wrong secret, app or address, and an expired code', async () => {
+    for (const args of [['w'.repeat(43)], [verifier, 'app_y'], [verifier, 'app_x', 'https://b/cb']] as [string, string?, string?][]) {
+      await owner();
+      expect(await exchange(await approve(), '3', ...args)).toBe(false);
+    }
+    await owner();
+    const code = await approve();
+    await db.exec(`reset role; update oauth_codes set expires_at = now() - interval '1 second'`);
+    expect(await exchange(code, '4')).toBe(false);
+  });
+  it('is closed to outsiders', async () => {
+    await as(C, 'c@example.com');
+    await expect(approve()).rejects.toThrow(/not signed in/);
+    await expect(db.query(`select * from oauth_codes`)).rejects.toThrow(/permission denied/);
+    await db.exec(`reset role; set role anon;`);
+    await expect(approve()).rejects.toThrow(/permission denied/);
+    await db.exec(`reset role; delete from access_tokens`);
+  });
 });
 
 describe('row level security', () => {

@@ -1,5 +1,5 @@
 // The protocol layer against a fake database; the access rules themselves are tested in supabase/schema.test.ts.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handle } from './handler.js';
 
 const call = (body: unknown, token = 'a'.repeat(40)) =>
@@ -9,8 +9,24 @@ const call = (body: unknown, token = 'a'.repeat(40)) =>
   }), 'https://example.invalid', 'sb_publishable_test');
 
 describe('mcp endpoint', () => {
-  it('rejects a missing token', async () => {
-    expect((await call({}, '')).status).toBe(401);
+  // The only database call made here is the token check: one row for a live token, none for a revoked one.
+  let rows: unknown[];
+  beforeEach(() => {
+    rows = [{ id: 'h' }];
+    vi.stubGlobal('fetch', async () => Response.json(rows));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('rejects a missing token and says where to sign in', async () => {
+    const res = await call({}, '');
+    expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toBe('Bearer resource_metadata="https://x/.well-known/oauth-protected-resource/api/mcp"');
+  });
+  it('rejects a revoked token', async () => {
+    rows = [];
+    const res = await call({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toContain('error="invalid_token"');
   });
   it('lists the tools', async () => {
     const res = await call({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
