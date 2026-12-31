@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { allTags, autoMatches } from './core/tags';
+import { describeQuery, search } from './core/search';
 import { removeAuto, restoreAuto, tagCounts } from './core/tag-edit';
 import { TagManager } from './TagManager';
 import { today, useStore } from './store';
@@ -81,13 +82,13 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const picked = tags.includes(tag) ? tag : '';
   const groups = useMemo(() => {
     const g: Record<CookStatus, Recipe[]> = { cooked: [], planned: [], 'not-cooked': [] };
-    for (const r of st.recipes) {
-      if (q && !r.title.toLowerCase().includes(q.toLowerCase())) continue;
+    for (const { recipe: r } of search(st.recipes, q, { log: st.log, plan: st.plan, settings: st.settings, today: today() })) {
       if (picked && !allTags(r, rules).some((t) => t.toLowerCase() === picked.toLowerCase())) continue;
       g[recipeStatus(r, st.log, st.plan)].push(r);
     }
     return g;
-  }, [st.recipes, st.log, st.plan, rules, q, picked]);
+  }, [st.recipes, st.log, st.plan, st.settings, rules, q, picked]);
+  const understood = describeQuery(q);
 
   const now = today();
   const upcoming = upcomingDinners(st.plan, st.recipes, now);
@@ -171,7 +172,10 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           {!st.loading && !busy && <label className="btn">Import from Crouton<input type="file" multiple accept=".json,.crumb,application/json" hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>}
           {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
         </div>
-        <input className="search" type="search" aria-label="Search recipes" placeholder={st.loading ? 'Search' : `Search ${st.recipes.length.toLocaleString()} recipes`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="search">
+          <input className="search" type="search" aria-label="Search recipes" placeholder={st.loading ? 'Search' : `Search ${st.recipes.length.toLocaleString()} recipes: “quick chicken”`} value={q} onChange={(e) => setQ(e.target.value)} />
+          {understood.length > 0 && <p className="dim understood" role="status">Showing: {understood.join(' · ')}</p>}
+        </div>
         <div className="chips">
           <button aria-pressed={!only} onClick={() => setOnly('')}>All</button>
           {STATUS_ORDER.map((s) => <button key={s} aria-pressed={only === s} onClick={() => setOnly(s)}>{STATUS_LABEL[s]}</button>)}

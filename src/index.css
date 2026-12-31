@@ -38,7 +38,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 .library-head{display:grid;grid-template-columns:1fr auto;grid-template-areas:'title add' 'extra extra' 'search search' 'chips chips';gap:12px;align-items:center}
 .library-head h1{grid-area:title}.add{grid-area:add}
 .head-actions{grid-area:extra;display:flex;gap:8px;flex-wrap:wrap}.head-actions:empty{display:none}
-.search{grid-area:search;width:100%}.chips{grid-area:chips}
+.search{grid-area:search;width:100%}.understood{margin:6px 2px 0;font-size:.85rem}.chips{grid-area:chips}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .chips select{max-width:180px}
