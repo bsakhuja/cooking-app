@@ -45,6 +45,7 @@ Photos go through a connected AI agent, which needs migration `0004`.
 Open a recipe and choose "Edit" to change it. Importing from Crouton again does not undo edits.
 
 ## Connect an AI agent
-Any MCP client that can send a Bearer token works. In the app under Settings, create a token, then add a remote MCP server
-in your agent with the URL `<app URL>/api/mcp` and the header `Authorization: Bearer <token>`. Clients that only support
-OAuth sign-in cannot connect yet. The endpoint is `api/mcp.ts`; tools are in `server/tools.ts`.
+Add `<app URL>/api/mcp` as a remote MCP server in your agent. Agents with OAuth sign-in open the app, where you press
+Allow (needs `supabase/migrations/0008_oauth.sql`). Others can send a token from Settings as
+`Authorization: Bearer <token>`. The endpoint is `api/mcp.ts`, tools are in `server/tools.ts` and OAuth is in
+`server/oauth.ts`. Apps register with Dynamic Client Registration; Client ID Metadata Documents are not supported.

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import App from './App';
 import SignIn from './SignIn';
+import Authorize from './Authorize';
 import { loadHousehold, pendingInvites, remote, supabase, type Invite } from './data/supabase';
 import { Loading } from './Loading';
 
@@ -77,5 +78,6 @@ function SignedIn() {
       </form>
     );
   if (!home || !api) return msg ? <p>{msg}</p> : <Loading full />;
+  if (location.pathname === '/oauth/authorize') return <Authorize db={db} />;
   return <App key={home.id} api={api} people={home.people} />;
 }
