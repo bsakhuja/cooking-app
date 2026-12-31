@@ -107,6 +107,9 @@ export function remote(db: SupabaseClient, household: string) {
     async rate(id: string, rating: number) {
       check(await db.from('recipes').update({ rating }).eq('household_id', household).eq('id', id));
     },
+    async setFavorite(id: string, favorite: boolean) {
+      check(await db.from('recipes').update({ favorite }).eq('household_id', household).eq('id', id));
+    },
     grocery: remoteGrocery(db, household),
     photos: {
       async put(recipeId: string, n: number, photo: Blob) {
