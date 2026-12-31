@@ -31,6 +31,9 @@ const line = (list: string[]) => ` ${list.join(' ')} `;
 
 const isHeading = (i: Ingredient) => !!i.section || (!i.quantity && /^for\b|:$/i.test(i.name.trim()));
 
+/** "For the batter:", "Batter" and "Make the batter" all head the same part. */
+const part = (heading = '') => words(heading).filter((w) => !['for', 'the', 'make'].includes(w)).join(' ');
+
 /** The things one ingredient line names: "ghee or olive oil" is two. */
 function names(raw: string): string[][] {
   const plain = cleanName(raw).replace(/\([^)]*\)?/g, ' ').replace(/^\s*(optional|for garnish)\s*:/i, ' ').replace(/\b(plus|from|for)\b.*$/i, ' ');
@@ -45,7 +48,8 @@ function names(raw: string): string[][] {
     .filter((w) => w.length);
 }
 
-export function ingredientsForStep(step: string, ingredients: Ingredient[]): StepIngredient[] {
+/** `section` is the step's heading: where ingredients sit under the same one, they win over namesakes elsewhere. */
+export function ingredientsForStep(step: string, ingredients: Ingredient[], section?: string): StepIngredient[] {
   let heading: string | undefined;
   const items: (StepIngredient & { names: string[][] })[] = [];
   for (const ingredient of ingredients) {
@@ -84,5 +88,12 @@ export function ingredientsForStep(step: string, ingredients: Ingredient[]): Ste
     if (has(group)) items.forEach((item, n) => { if (members.test(item.ingredient.name.toLowerCase())) found.add(n); });
   }
 
-  return items.filter((_, n) => everything || found.has(n)).map(({ ingredient, section }) => ({ ingredient, section }));
+  const own = items.map((item) => !!part(section) && part(item.section) === part(section));
+  const heads = (n: number) => items[n].names.map((w) => w[w.length - 1]);
+  const ownHeads = new Set([...found].filter((n) => own[n]).flatMap(heads));
+  // "All the ingredients" under a heading means that heading's, when it has any.
+  const whole = (n: number) => everything && (own[n] || !own.includes(true));
+  const elsewhere = (n: number) => !own[n] && heads(n).some((h) => ownHeads.has(h));
+
+  return items.filter((_, n) => whole(n) || (found.has(n) && !elsewhere(n))).map(({ ingredient, section }) => ({ ingredient, section }));
 }

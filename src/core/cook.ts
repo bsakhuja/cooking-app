@@ -61,3 +61,14 @@ export function cookSteps(steps: string[]): { text: string; section?: string }[]
     return [];
   });
 }
+
+/** Steps grouped under their headings. `first` is how many steps come before the group, so numbering carries on. */
+export function stepGroups(steps: string[]): { section?: string; first: number; texts: string[] }[] {
+  const groups: { section?: string; first: number; texts: string[] }[] = [];
+  cookSteps(steps).forEach(({ text, section }, n) => {
+    const last = groups.at(-1);
+    if (last && last.section === section) last.texts.push(text);
+    else groups.push({ section, first: n, texts: [text] });
+  });
+  return groups;
+}

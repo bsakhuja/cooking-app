@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftFromRecipe, editRecipe, EMPTY_DRAFT, recipeFromDraft, splitIngredient } from './draft';
+import { draftFromRecipe, editRecipe, EMPTY_DRAFT, recipeFromDraft, splitIngredient, insertSection } from './draft';
 import { bookmarklet, draftFromHash, draftFromJsonLd, jsonLdBlocks } from './recipe-page';
 
 describe('typed recipes', () => {
@@ -62,5 +62,17 @@ describe('recipe pages', () => {
     expect(draftFromHash(hash)?.title).toBe('Lemon & Herb Chicken');
     expect(draftFromHash('#access_token=abc')).toBeNull();
     expect(() => new Function(bookmarklet('https://app.test').slice('javascript:'.length))).not.toThrow();
+  });
+});
+
+describe('insertSection', () => {
+  it('adds a heading above the cursor line with its name selected', () => {
+    const r = insertSection('1 cup flour\n2 eggs', 14);
+    expect(r.text).toBe('1 cup flour\n## Section name\n2 eggs');
+    expect(r.text.slice(r.start, r.end)).toBe('Section name');
+  });
+  it('works in an empty box, and a heading with no name is dropped', () => {
+    expect(insertSection('', 0).text).toBe('## Section name\n');
+    expect(recipeFromDraft({ ...EMPTY_DRAFT, title: 'x', ingredients: '## \n2 eggs' }, 'id').ingredients).toEqual([{ quantity: '2', name: 'eggs' }]);
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { allTags, autoMatches } from './core/tags';
@@ -6,7 +6,7 @@ import { removeAuto, restoreAuto, tagCounts } from './core/tag-edit';
 import { TagManager } from './TagManager';
 import { today, useStore } from './store';
 import { CookMode, IngredientList, WeightNote } from './CookMode';
-import { cookSteps } from './core/cook';
+import { stepGroups } from './core/cook';
 import { shrink } from './data/photos';
 import { Photos } from './Photos';
 import type { Remote } from './data/supabase';
@@ -249,7 +249,14 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
               <IngredientList items={open.ingredients} units={units} />
               {byWeight(units) && <WeightNote />}
               <h4>Steps</h4>
-              <ol className="steps">{cookSteps(open.steps).map((x, n) => <li key={n}>{x.section && x.section !== cookSteps(open.steps)[n - 1]?.section && <b>{x.section}<br /></b>}{convertText(x.text, units, usesUsUnits([...open.ingredients.map((i) => i.quantity), ...open.steps]))}</li>)}</ol>
+              {stepGroups(open.steps).map((group) => (
+                <Fragment key={group.first}>
+                  {group.section && <h5>{group.section}</h5>}
+                  <ol className="steps" style={{ counterReset: `step ${group.first}` }}>
+                    {group.texts.map((text, n) => <li key={n}>{convertText(text, units, usesUsUnits([...open.ingredients.map((i) => i.quantity), ...open.steps]))}</li>)}
+                  </ol>
+                </Fragment>
+              ))}
               {open.notes && <><h4>Notes</h4><p>{open.notes}</p></>}
               {open.sourceUrl && /^https?:/.test(open.sourceUrl) && <p><a href={open.sourceUrl} target="_blank" rel="noreferrer">Original recipe</a></p>}
             </div>

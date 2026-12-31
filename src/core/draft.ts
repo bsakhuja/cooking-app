@@ -31,7 +31,19 @@ export function splitIngredient(line: string): Ingredient {
   return name ? { name, quantity } : { name: line };
 }
 
-const lines = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean);
+// A heading left without a name is dropped.
+const lines = (s: string) => s.split('\n').map((l) => l.trim()).filter((l) => l && !/^#+$/.test(l));
+
+export const NEW_SECTION = 'Section name';
+
+/** Puts a heading above the line the cursor is on (at the end, if it is on a blank last line), with its name selected. */
+export function insertSection(text: string, cursor: number): { text: string; start: number; end: number } {
+  const at = text.lastIndexOf('\n', cursor - 1) + 1;
+  const lead = cursor === 0 ? 0 : at;
+  const next = text.slice(0, lead) + SECTION + NEW_SECTION + '\n' + text.slice(lead);
+  const start = lead + SECTION.length;
+  return { text: next, start, end: start + NEW_SECTION.length };
+}
 const positive = (s: string) => (Number(s) > 0 ? Number(s) : undefined);
 const webLink = (s: string) => (/^https?:\/\/\S+$/i.test(s.trim()) ? s.trim() : undefined);
 
