@@ -17,6 +17,7 @@ export interface Settings {
   notDinner: string[]; // recipe ids the user marked as never a dinner
   servings?: number; // portions to cook per dinner; the grocery list scales to this, unset means as written
   guests?: Guest[]; // saved guest profiles
+  people?: number; // eating at home, to check there is enough; unset means 2
   tagRules?: TagRules; // automatic tags turned off, renamed or removed
   staples?: string[]; // pantry items the grocery list hides; unset means the defaults
   autoLog?: boolean; // mark planned dinners cooked once their day passes; unset means on
@@ -34,6 +35,7 @@ export interface Week {
   draft: DraftSlot[] | null;
   leftovers?: Record<string, { from: string; recipeId?: string }>; // by the day that eats them
   guestNights?: Record<string, GuestNight>; // by date
+  scales?: Record<string, number>; // chosen per dinner, by "date|recipeId"
 }
 export const EMPTY_WEEK: Week = { guests: '', dinnersOut: [], draft: null };
 
@@ -113,7 +115,7 @@ function candidates(input: PlanInput, taken: Set<string>): Candidate[] {
       const protein = proteinOf(r, settings);
       const inSeason = allTags(r, settings.tagRules).some((t) => t.toLowerCase() === now);
       // Source priority from the spec: NYT Cooking, then saved, then new ideas.
-      const score = (protein ? 3 : 0) + (inSeason ? 2 : 0) + (stars ?? 0) +
+      const score = (protein ? 3 : 0) + (inSeason ? 2 : 0) + (stars ?? 0) + (r.favorite ? 2 : 0) +
         (r.sourceType === 'nyt' ? 1 : r.sourceType === 'saved' ? 0.5 : 0) + random() * 4;
       const reason = [
         isNew ? 'New to you' : stars ? `Made before, rated ${stars}` : 'Made before',

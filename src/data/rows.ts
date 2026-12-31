@@ -41,6 +41,7 @@ export const toRecipe = (x: any): Recipe => ({
   rating: x.rating ?? undefined,
   markedCooked: x.marked_cooked,
   photoCount: x.photo_count || undefined,
+  favorite: x.favorite || undefined,
 });
 
 export const fromLog = (e: CookLogEntry, household_id: string) => ({
@@ -74,7 +75,7 @@ export const fromWeek = (start_date: string, w: Week, approved: boolean, househo
   household_id,
   start_date,
   guests: w.guests ? [w.guests] : [],
-  overrides: { dinnersOut: w.dinnersOut, draft: w.draft, leftovers: w.leftovers, guestNights: w.guestNights },
+  overrides: { dinnersOut: w.dinnersOut, draft: w.draft, leftovers: w.leftovers, guestNights: w.guestNights, scales: w.scales },
   approved,
 });
 
@@ -84,4 +85,5 @@ export const toWeek = (x: any): Week => ({
   draft: x.overrides.draft ?? null,
   ...(x.overrides.leftovers && { leftovers: x.overrides.leftovers }),
   ...(x.overrides.guestNights && { guestNights: x.overrides.guestNights }),
+  ...(x.overrides.scales && { scales: x.overrides.scales }),
 });

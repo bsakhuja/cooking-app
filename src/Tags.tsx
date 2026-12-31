@@ -22,6 +22,7 @@ export function addTags(value: string, typed: string, known: string[]): string {
 export function TagField({ value, typed, known, onChange, onTyped }: Props) {
   const tags = split(value);
   const add = () => { onChange(addTags(value, typed, known)); onTyped(''); };
+  const others = known.filter((k) => !tags.some((t) => t.toLowerCase() === k.toLowerCase()));
   return (
     <div className="tagfield">
       <label htmlFor="tag-input">Tags</label>
@@ -32,12 +33,18 @@ export function TagField({ value, typed, known, onChange, onTyped }: Props) {
       </ul>}
       <div className="actions">
         <input
-          id="tag-input" list="known-tags" value={typed} placeholder="Add a tag"
+          id="tag-input" list="known-tags" value={typed} placeholder="Add tags, separated by commas"
           onChange={(e) => onTyped(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
         />
         <button type="button" onClick={add}>Add</button>
       </div>
+      {others.length > 0 && <details className="tag-choices">
+        <summary>Choose from your tags</summary>
+        <div className="chips">
+          {others.map((t) => <button type="button" key={t} onClick={() => onChange([...tags, t].join(', '))}>+ {t}</button>)}
+        </div>
+      </details>}
       <datalist id="known-tags">{known.map((t) => <option key={t} value={t} />)}</datalist>
     </div>
   );
