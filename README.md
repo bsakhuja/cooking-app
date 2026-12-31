@@ -39,10 +39,12 @@ leave; the owner cannot be removed.
 
 ## Adding recipes
 "Add recipe" takes typed text or a link. Links are fetched by `api/import.ts` for signed-in users and read from the
-page's schema.org data. Sites that refuse that (NYT Cooking) use the "Save recipe" bookmark copied from the same screen.
-Photos go through the Claude connection, which needs migration `0004`.
+page's schema.org data. Sites that refuse that use the "Save recipe" bookmark copied from the same screen.
+Photos go through a connected AI agent, which needs migration `0004`.
 
 Open a recipe and choose "Edit" to change it. Importing from Crouton again does not undo edits.
 
-## Connect Claude
-In the app under Settings, create a token, then add a custom connector in Claude with `<app URL>/api/mcp` and the token as a Bearer API key. The endpoint is `api/mcp.ts`; tools are in `server/tools.ts`.
+## Connect an AI agent
+Any MCP client that can send a Bearer token works. In the app under Settings, create a token, then add a remote MCP server
+in your agent with the URL `<app URL>/api/mcp` and the header `Authorization: Bearer <token>`. Clients that only support
+OAuth sign-in cannot connect yet. The endpoint is `api/mcp.ts`; tools are in `server/tools.ts`.

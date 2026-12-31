@@ -39,7 +39,7 @@ export function checkUrl(input: string): URL {
   if (!/^https?:$/.test(url.protocol) || url.port || url.username || url.password || (isIP(host) && !isPublicAddress(host)))
     throw new ImportError('Only ordinary public web addresses can be imported.');
   if (/(^|\.)nytimes\.com\.?$/.test(host))
-    throw new ImportError('NYT Cooking blocks automated fetches. Use the “Save recipe” bookmark on the page instead.');
+    throw new ImportError('This site blocks automated fetches. Use the “Save recipe” bookmark on the page instead.');
   return url;
 }
 

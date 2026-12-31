@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-/** Creates the secret Claude uses to reach this household. It is shown once; only its hash is stored. */
+/** Creates the secret an AI agent uses to reach this household. It is shown once; only its hash is stored. */
 export function Connect({ addToken, revokeTokens }: { addToken: (hash: string) => Promise<void>; revokeTokens: () => Promise<void> }) {
   const [token, setToken] = useState('');
   const [msg, setMsg] = useState('');
@@ -21,12 +21,12 @@ export function Connect({ addToken, revokeTokens }: { addToken: (hash: string) =
 
   return (
     <div className="settings">
-      <h2>Connect Claude</h2>
-      <p>Claude can then read your recipes, save draft weeks, log cooks and add new recipes, for example from a photo you share. It cannot approve a week, or change or delete recipes.</p>
+      <h2>Connect an AI agent</h2>
+      <p>Any agent that supports MCP can then read your recipes, save draft weeks, log cooks and add new recipes, for example from a photo you share. It cannot approve a week, or change or delete recipes.</p>
       <ol>
         <li>Create a token and copy it.</li>
-        <li>In Claude, add a custom connector with the URL <code>{location.origin}/api/mcp</code></li>
-        <li>For sign-in choose API key, sent as a Bearer token, and paste the token.</li>
+        <li>In your agent, add a remote MCP server (some apps call it a custom connector) with the URL <code>{location.origin}/api/mcp</code></li>
+        <li>For sign-in choose API key or Bearer token and paste the token. Apps that only offer OAuth sign-in can’t connect yet.</li>
       </ol>
       <button type="button" className="primary" onClick={create}>Create token</button>
       {token && <>
