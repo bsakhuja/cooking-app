@@ -72,6 +72,9 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 .sheet h3{margin-top:0}
 .recipe .close{position:sticky;top:0;z-index:1;box-shadow:0 1px 6px #0002;background:var(--card);margin-bottom:10px}
 .recipe h3{margin-top:14px}
+.title-row{display:flex;align-items:flex-start;gap:8px}.title-row h3{flex:1;min-width:0}
+.title-row .fav{margin-top:14px;min-width:44px;font-size:1.4rem;line-height:1;color:var(--rose)}
+.heart{position:absolute;right:4px;top:4px;width:24px;height:24px;display:grid;place-items:center;background:var(--card);color:var(--rose);border-radius:999px;font-size:.85rem}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pills span{background:var(--soft);border-radius:999px;padding:3px 12px;font-size:.85rem;font-weight:600}
 .pills span.auto{background:none;border:1px dashed currentColor;font-weight:500}
