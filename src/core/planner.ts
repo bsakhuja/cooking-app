@@ -5,6 +5,7 @@
 import { recipeStatus, stars as starsFor } from './status.js';
 import { allTags, type TagRules } from './tags.js';
 import type { CookLogEntry, PlanSlot, Recipe } from './types.js';
+import { settingsFor, type Guest, type GuestNight } from './guests.js';
 
 export interface Settings {
   nightsPerWeek: number; // cooking nights; the others are leftovers
@@ -15,6 +16,7 @@ export interface Settings {
   location: string;
   notDinner: string[]; // recipe ids the user marked as never a dinner
   servings?: number; // portions to cook per dinner; the grocery list scales to this, unset means as written
+  guests?: Guest[]; // saved guest profiles
   tagRules?: TagRules; // automatic tags turned off, renamed or removed
   staples?: string[]; // pantry items the grocery list hides; unset means the defaults
   autoLog?: boolean; // mark planned dinners cooked once their day passes; unset means on
@@ -31,6 +33,7 @@ export interface Week {
   dinnersOut: string[];
   draft: DraftSlot[] | null;
   leftovers?: Record<string, { from: string; recipeId?: string }>; // by the day that eats them
+  guestNights?: Record<string, GuestNight>; // by date
 }
 export const EMPTY_WEEK: Week = { guests: '', dinnersOut: [], draft: null };
 
@@ -62,8 +65,8 @@ const OTHER_COURSES = ['dessert', 'breakfast', 'side', 'beverage', 'bread'];
 const NOT_A_MEAL = /\b(cake|cupcake|cookie|brownie|blondie|frosting|icing|ice cream|sorbet|muffin|smoothie|cocktail|granola|scone|pancake|waffle|pudding|pie|tart|crumble|cobbler|bread|biscuit|sauce|dressing|dip|jam|syrup|vinaigrette|crust|dough)s?$/i;
 const SAVORY = /pot pie|shepherd|fish cake|crab cake|salmon cake|tomato tart|savou?ry/i;
 
-const text = (r: Recipe) => `${r.title} ${r.tags.join(' ')} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
-const hasWord = (haystack: string, word: string) =>
+export const recipeText = (r: Recipe) => `${r.title} ${r.tags.join(' ')} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase();
+export const hasWord = (haystack: string, word: string) =>
   new RegExp(`\\b${word.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(haystack);
 
 export function isDinner(r: Recipe, s: Settings): boolean {
@@ -71,7 +74,7 @@ export function isDinner(r: Recipe, s: Settings): boolean {
   if (r.tags.some((t) => OTHER_COURSES.includes(t.toLowerCase()))) return false;
   const title = r.title.trim();
   if (NOT_A_MEAL.test(title) && !SAVORY.test(title) && !/\b(with|in)\b/i.test(title)) return false;
-  const all = text(r);
+  const all = recipeText(r);
   return !s.avoid.some((w) => w.trim() && hasWord(all, w));
 }
 
@@ -80,7 +83,7 @@ const season = (date: string) => ['winter', 'winter', 'spring', 'spring', 'sprin
 /** The household protein this recipe is built around, preferring what the title says. */
 function proteinOf(r: Recipe, s: Settings): string | undefined {
   const named = s.proteins.filter((p) => p.trim());
-  return named.find((p) => hasWord(r.title.toLowerCase(), p)) ?? named.find((p) => hasWord(text(r), p));
+  return named.find((p) => hasWord(r.title.toLowerCase(), p)) ?? named.find((p) => hasWord(recipeText(r), p));
 }
 
 export interface PlanInput {
@@ -141,19 +144,26 @@ export function draftWeek(input: PlanInput): DraftSlot[] {
   const carried = carryOver(input.start, input.plan, input.log, today).filter((id) => byId.has(id)).slice(0, nights.length);
   const ahead = input.plan.filter((s) => s.date >= today && s.date < input.start).map((s) => s.recipeId);
   const taken = new Set([...carried, ...ahead]);
+  // Guests coming that night add their avoid words to the household's.
+  const suits = (id: string, date: string) => isDinner(byId.get(id)!, settingsFor(date, input.settings, input.week));
   const proteins = carried.map((id) => proteinOf(byId.get(id)!, input.settings));
-  const slots: DraftSlot[] = carried.map((recipeId, i) => ({ date: nights[i], recipeId, reason: 'Carried over, not made yet' }));
+  const open = [...nights];
+  const slots: DraftSlot[] = carried.flatMap((recipeId) => {
+    // Without guests any night will do, even for a recipe the household's words would now rule out.
+    const at = open.findIndex((date) => !input.week.guestNights?.[date] || suits(recipeId, date));
+    return at < 0 ? [] : [{ date: open.splice(at, 1)[0], recipeId, reason: 'Carried over, not made yet' }];
+  });
   const pool = candidates(input, taken);
   let newLeft = input.settings.newPerWeek;
-  for (const date of nights.slice(carried.length)) {
-    const c = pick(pool.filter((x) => !taken.has(x.recipe.id)), newLeft > 0, proteins);
-    if (!c) break;
+  for (const date of open) {
+    const c = pick(pool.filter((x) => !taken.has(x.recipe.id) && suits(x.recipe.id, date)), newLeft > 0, proteins);
+    if (!c) continue;
     if (c.isNew) newLeft--;
     taken.add(c.recipe.id);
     proteins.push(c.protein);
     slots.push({ date, recipeId: c.recipe.id, reason: c.reason });
   }
-  return slots;
+  return slots.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Another recipe for a night, of the same kind (new or made before) as the one it replaces. */
@@ -163,7 +173,8 @@ export function suggest(input: PlanInput, slots: DraftSlot[], date: string, repl
   const wantNew = old ? recipeStatus(old, input.log, input.plan) !== 'cooked' : false;
   const taken = new Set(slots.map((s) => s.recipeId));
   const others = slots.filter((s) => s.date !== date || s.recipeId !== replacing).map((s) => byId.get(s.recipeId)).filter((r) => !!r);
-  const c = pick(candidates(input, taken), wantNew, others.map((r) => proteinOf(r, input.settings)));
+  const night = settingsFor(date, input.settings, input.week);
+  const c = pick(candidates({ ...input, settings: night }, taken), wantNew, others.map((r) => proteinOf(r, input.settings)));
   return c && { date, recipeId: c.recipe.id, reason: c.reason };
 }
 

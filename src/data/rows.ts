@@ -74,7 +74,7 @@ export const fromWeek = (start_date: string, w: Week, approved: boolean, househo
   household_id,
   start_date,
   guests: w.guests ? [w.guests] : [],
-  overrides: { dinnersOut: w.dinnersOut, draft: w.draft, leftovers: w.leftovers },
+  overrides: { dinnersOut: w.dinnersOut, draft: w.draft, leftovers: w.leftovers, guestNights: w.guestNights },
   approved,
 });
 
@@ -83,4 +83,5 @@ export const toWeek = (x: any): Week => ({
   dinnersOut: x.overrides.dinnersOut ?? [],
   draft: x.overrides.draft ?? null,
   ...(x.overrides.leftovers && { leftovers: x.overrides.leftovers }),
+  ...(x.overrides.guestNights && { guestNights: x.overrides.guestNights }),
 });

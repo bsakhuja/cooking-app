@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { conflicts, type Guest } from './core/guests';
 import { isDinner, type DraftSlot } from './core/planner';
 import { describeQuery, search } from './core/search';
 import { recipeStatus, stars } from './core/status';
@@ -9,9 +10,11 @@ const SHOWN = 40; // a large library is searched, not scrolled
 const STATUS = { cooked: 'Cooked', planned: 'Planned', 'not-cooked': 'Not cooked' };
 
 /** Choose what to cook on a day. */
-export function DinnerPicker({ title, st, onDay, planned, suggestion, onPick, onClose }: {
+export function DinnerPicker({ title, st, guests, avoid, onDay, planned, suggestion, onPick, onClose }: {
   title: string;
   st: Store;
+  guests: Guest[]; // coming that night
+  avoid: string[]; // the household's words and theirs
   onDay: Set<string>;
   planned: Map<string, string>; // recipe id to the day it is already on this week
   suggestion: () => DraftSlot | undefined;
@@ -23,7 +26,7 @@ export function DinnerPicker({ title, st, onDay, planned, suggestion, onPick, on
   const candidates = st.recipes.filter((r) => !onDay.has(r.id) && r.ingredients.length > 0);
   const found = search(candidates, q, { log: st.log, plan: st.plan, settings: st.settings, today: today() })
     // Dinners first, and title matches ahead of tag and ingredient matches.
-    .map(({ recipe: r, rank }) => ({ r, rank: rank * 2 + (isDinner(r, st.settings) ? 0 : 1) }))
+    .map(({ recipe: r, rank }) => ({ r, rank: rank * 2 + (isDinner(r, { ...st.settings, avoid }) ? 0 : 1) }))
     .sort((a, b) => a.rank - b.rank || a.r.title.localeCompare(b.r.title));
   const understood = describeQuery(q);
 
@@ -44,6 +47,7 @@ export function DinnerPicker({ title, st, onDay, planned, suggestion, onPick, on
                 <span>
                   <b>{r.title}</b>
                   <small>{[STATUS[recipeStatus(r, st.log, st.plan)], stars(r, st.log) && `★ ${stars(r, st.log)}`, planned.has(r.id) && `on ${planned.get(r.id)}`].filter(Boolean).join(' · ')}</small>
+                  {conflicts(r, guests).map((c) => <small key={c} className="conflict">⚠ {c}</small>)}
                 </span>
               </button>
             </li>
