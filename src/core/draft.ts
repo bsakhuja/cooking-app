@@ -112,3 +112,32 @@ export function editRecipe(original: Recipe, d: Draft): Recipe {
     notes: kept('notes'),
   };
 }
+
+/**
+ * A re-import: the page's ingredients, steps, servings and time over the recipe's own. The title, tags and notes
+ * are the person's to keep, and anything the page no longer lists stays as it was.
+ */
+export function refreshDraft(original: Recipe, page: Draft): Draft {
+  const d = draftFromRecipe(original);
+  return {
+    ...d,
+    sourceName: d.sourceName || page.sourceName,
+    servings: page.servings || d.servings,
+    totalMinutes: page.totalMinutes || d.totalMinutes,
+    ingredients: page.ingredients || d.ingredients,
+    steps: page.steps || d.steps,
+  };
+}
+
+// Added by whoever shared the link, so two addresses that differ only in these are one page.
+const TRACKING = /^(utm_.*|fbclid|gclid|smid|smtyp|ref)$/i;
+
+function pageKey(address: string) {
+  if (!URL.canParse(address)) return address;
+  const url = new URL(address);
+  const host = url.hostname.replace(/^www\./, '');
+  for (const name of [...url.searchParams.keys()]) if (TRACKING.test(name) || /(^|\.)nytimes\.com$/.test(host)) url.searchParams.delete(name);
+  return host + url.pathname.replace(/\/+$/, '') + url.search;
+}
+
+export const samePage = (a: string, b: string) => pageKey(a) === pageKey(b);

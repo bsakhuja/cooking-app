@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { allTags, autoMatches } from './core/tags';
@@ -18,6 +18,7 @@ import { Groceries } from './Groceries';
 import { AddRecipe } from './AddRecipe';
 import { CookHistory, HistoryView, RatePrompt, type Rating } from './History';
 import { draftFromHash } from './core/recipe-page';
+import { draftFromRecipe, refreshDraft, type Draft } from './core/draft';
 import { byWeight, convertText, usesUsUnits } from './core/units';
 import { UnitSelect, useUnits } from './UnitSelect';
 import { forgetThumb, Icon, Thumb, type IconName } from './ui';
@@ -49,7 +50,29 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
     if (bookmarked) history.replaceState(null, '', location.pathname);
   }, []);
   const [editing, setEditing] = useState<Recipe | null>(null);
-  const closeEdit = (shown: Recipe) => { setEditing(null); setOpen(shown); };
+  // A re-import is an edit that starts from the source page's text, so nothing changes until it is saved.
+  const [fresh, setFresh] = useState<Draft | null>(null);
+  const [importing, setImporting] = useState('');
+  const [importNote, setImportNote] = useState<{ id: string; text: string } | null>(null);
+  const openId = useRef('');
+  useEffect(() => { openId.current = open?.id ?? ''; });
+  const closeEdit = (shown: Recipe) => { setEditing(null); setFresh(null); setOpen(shown); };
+  const review = (recipe: Recipe, page: Draft) => { setFresh(refreshDraft(recipe, page)); setEditing(recipe); setOpen(null); };
+  async function reimport(recipe: Recipe) {
+    setImporting(recipe.id);
+    setImportNote(null);
+    try {
+      const page = await api!.importUrl(recipe.sourceUrl!);
+      // Closing the recipe or opening another while the page loads drops the re-import.
+      if (openId.current === recipe.id) {
+        if (JSON.stringify(refreshDraft(recipe, page)) === JSON.stringify(draftFromRecipe(recipe))) setImportNote({ id: recipe.id, text: 'Already matches the source page.' });
+        else review(recipe, page);
+      }
+    } catch (e) {
+      setImportNote({ id: recipe.id, text: (e as Error).message });
+    }
+    setImporting('');
+  }
   const closeAdd = () => { setAdding(false); setPrefill(null); };
 
   const rules = st.settings.tagRules;
@@ -233,6 +256,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                 <button onClick={() => st.togglePlan(open.id)}>{st.plan.some((p) => p.recipeId === open.id) ? 'Remove from plan' : 'Add to plan'}</button>
                 <button onClick={() => { setRating({ recipe: open, cooked: true }); }}>I cooked this</button>
                 <button onClick={() => { setEditing(open); setOpen(null); }}>Edit</button>
+                {api && /^https?:/.test(open.sourceUrl ?? '') && <button disabled={!!importing} onClick={() => reimport(open)}>{importing === open.id ? 'Re-importing…' : 'Re-import'}</button>}
                 {open.markedCooked
                   ? <button onClick={() => { st.markCooked(open.id, false); setOpen({ ...open, markedCooked: false }); }}>Undo “made before”</button>
                   : !st.log.some((e) => e.recipeId === open.id) && <button onClick={() => {
@@ -241,6 +265,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                       setRating({ recipe: open, cooked: false });
                     }}>I’ve made this before</button>}
               </div>
+              {importNote?.id === open.id && <p className="msg" role="status">{importNote.text}</p>}
               <CookHistory st={st} recipeId={open.id} />
             </div>
             <div className="recipe-text">
@@ -264,10 +289,11 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       )}
       {adding && !st.loading && <AddRecipe
         initial={prefill} existing={st.recipes} importUrl={api?.importUrl} onClose={closeAdd}
+        onUpdate={(recipe, page) => { closeAdd(); review(recipe, page); }}
         onSave={async (r) => { await st.addRecipe(r); closeAdd(); setOpen(r); }}
       />}
       {editing && <AddRecipe
-        key={editing.id} initial={null} editing={editing} existing={st.recipes} onClose={() => closeEdit(editing)}
+        key={editing.id} initial={fresh} editing={editing} existing={st.recipes} onClose={() => closeEdit(editing)}
         onSave={async (r) => { await st.updateRecipe(r); closeEdit(r); }}
       />}
       {cooking && <CookMode recipe={cooking} units={units} onUnits={setUnits} onClose={() => setCooking(null)} onDone={() => { setRating({ recipe: cooking, cooked: true }); setCooking(null); }} />}

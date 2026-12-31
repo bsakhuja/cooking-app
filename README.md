@@ -49,3 +49,8 @@ Add `<app URL>/api/mcp` as a remote MCP server in your agent. Agents with OAuth 
 Allow (needs `supabase/migrations/0008_oauth.sql`). Others can send a token from Settings as
 `Authorization: Bearer <token>`. The endpoint is `api/mcp.ts`, tools are in `server/tools.ts` and OAuth is in
 `server/oauth.ts`. Apps register with Dynamic Client Registration; Client ID Metadata Documents are not supported.
+
+## Re-importing
+Re-import on a recipe reads its source link again and opens the result in the edit form. Ingredients, steps, servings and
+time come from the page; title, tags, notes, rating and photos stay. For sites that refuse the link, open the page with
+the "Save recipe" bookmark and choose "Update that recipe instead".

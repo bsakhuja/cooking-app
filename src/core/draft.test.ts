@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftFromRecipe, editRecipe, EMPTY_DRAFT, recipeFromDraft, splitIngredient, insertSection } from './draft';
+import { draftFromRecipe, editRecipe, EMPTY_DRAFT, recipeFromDraft, splitIngredient, insertSection, refreshDraft, samePage } from './draft';
 import { bookmarklet, draftFromHash, draftFromJsonLd, jsonLdBlocks } from './recipe-page';
 
 describe('typed recipes', () => {
@@ -74,5 +74,25 @@ describe('insertSection', () => {
   it('works in an empty box, and a heading with no name is dropped', () => {
     expect(insertSection('', 0).text).toBe('## Section name\n');
     expect(recipeFromDraft({ ...EMPTY_DRAFT, title: 'x', ingredients: '## \n2 eggs' }, 'id').ingredients).toEqual([{ quantity: '2', name: 'eggs' }]);
+  });
+});
+
+describe('re-import', () => {
+  const saved = recipeFromDraft({ ...EMPTY_DRAFT, title: 'My stew', sourceUrl: 'https://example.com/stew', tags: 'winter', notes: 'less salt', servings: '4', ingredients: '1 cup stock', steps: 'Boil' }, 'a');
+
+  it('takes the ingredients, steps and numbers from the page and keeps what the person wrote', () => {
+    const next = editRecipe(saved, refreshDraft(saved, { ...EMPTY_DRAFT, title: 'Beef Stew', tags: 'dinner', totalMinutes: '90', ingredients: '2 cups stock\n1 onion', steps: 'Brown\nSimmer' }));
+    expect(next).toMatchObject({ id: 'a', title: 'My stew', tags: ['winter'], notes: 'less salt', servings: 4, totalMinutes: 90, steps: ['Brown', 'Simmer'] });
+    expect(next.ingredients).toEqual([{ quantity: '2 cups', name: 'stock' }, { quantity: '1', name: 'onion' }]);
+  });
+
+  it('keeps what the page no longer lists', () => {
+    expect(editRecipe(saved, refreshDraft(saved, EMPTY_DRAFT))).toEqual(saved);
+  });
+
+  it('knows a shared link for the page it came from', () => {
+    expect(samePage('https://cooking.nytimes.com/recipes/1-stew?smid=ck', 'https://cooking.nytimes.com/recipes/1-stew/')).toBe(true);
+    expect(samePage('http://www.example.com/r?utm_source=x#top', 'https://example.com/r')).toBe(true);
+    expect(samePage('https://example.com/?p=1', 'https://example.com/?p=2')).toBe(false);
   });
 });
