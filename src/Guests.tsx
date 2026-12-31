@@ -30,11 +30,19 @@ export function GuestSheet({ title, st, start, date, onClose }: { title: string;
   const night: GuestNight = guestNight(date, st.weeks) ?? { ids: [], others: 0 };
   const saved = st.settings.guests ?? [];
   const set = (next: GuestNight) => st.saveWeek(start, withGuests(week, date, next));
+  const others = (n: number) => set({ ...night, others: Math.max(0, Math.min(50, Math.floor(n) || 0)) });
   return (
     <aside className="sheet" onClick={onClose}>
       <div className="picker" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
         <button className="close" autoFocus onClick={onClose}>Done</button>
         <h3>{title}</h3>
+        <div className="others">
+          <span>Extra people</span>
+          <button type="button" aria-label="One fewer" disabled={!night.others} onClick={() => others(night.others - 1)}>−</button>
+          <input type="number" inputMode="numeric" aria-label="Extra people" min={0} max={50} value={night.others || ''} placeholder="0"
+            onChange={(e) => others(Number(e.target.value))} />
+          <button type="button" aria-label="One more" disabled={night.others >= 50} onClick={() => others(night.others + 1)}>+</button>
+        </div>
         {saved.map((g) => (
           <label key={g.id} className="guest">
             <input type="checkbox" checked={night.ids.includes(g.id)}
@@ -42,15 +50,14 @@ export function GuestSheet({ title, st, start, date, onClose }: { title: string;
             <span><b>{g.name}</b>{g.avoid.length > 0 && <small>Avoids {g.avoid.join(', ')}</small>}</span>
           </label>
         ))}
-        <label className="others">Other people
-          <input type="number" min={0} max={50} value={night.others || ''} placeholder="0"
-            onChange={(e) => set({ ...night, others: Math.max(0, Math.min(50, Math.floor(Number(e.target.value)) || 0)) })} />
-        </label>
-        <p className="dim">Save someone to remember what they avoid:</p>
-        <AddGuest onAdd={(g) => {
-          st.saveSettings({ ...st.settings, guests: [...saved, g] });
-          set({ ...night, ids: [...night.ids, g.id] });
-        }} />
+        {saved.length > 0 && <p><small>Count saved guests by ticking them, not in the number above.</small></p>}
+        <details>
+          <summary>Save a guest and what they avoid (optional)</summary>
+          <AddGuest onAdd={(g) => {
+            st.saveSettings({ ...st.settings, guests: [...saved, g] });
+            set({ ...night, ids: [...night.ids, g.id] });
+          }} />
+        </details>
         <p><small>{CAUTION}</small></p>
       </div>
     </aside>
