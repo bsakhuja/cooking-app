@@ -38,7 +38,12 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 .library-head{display:grid;grid-template-columns:1fr auto;grid-template-areas:'title add' 'extra extra' 'search search' 'chips chips';gap:12px;align-items:center}
 .library-head h1{grid-area:title}.add{grid-area:add}
 .head-actions{grid-area:extra;display:flex;gap:8px;flex-wrap:wrap}.head-actions:empty{display:none}
-.search{grid-area:search;width:100%}.understood{margin:6px 2px 0;font-size:.85rem}.chips{grid-area:chips}
+.search{grid-area:search;width:100%}
+.search-box{display:block;position:relative}
+.search-box .hint{position:absolute;left:19px;right:19px;top:0;bottom:0;display:flex;align-items:center;gap:.3em;color:var(--mut);pointer-events:none;white-space:nowrap;overflow:hidden}
+.roll{position:relative;display:block;flex:1;height:1.5em;overflow:hidden}.roll>span{position:absolute;left:0;top:0;line-height:1.5}
+.roll .in{animation:roll-in .45s ease both}.roll .out{animation:roll-out .45s ease both}
+@keyframes roll-in{from{transform:translateY(100%)}}@keyframes roll-out{to{transform:translateY(-100%)}}.understood{margin:6px 2px 0;font-size:.85rem}.chips{grid-area:chips}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .chips select{max-width:180px}
@@ -153,7 +158,7 @@ legend{font-weight:700;padding:0 6px}
 .dish>span:last-child{min-width:0}
 .dish b{display:block;font-family:var(--display);font-size:1.05rem;line-height:1.2}
 .dish small{display:block;font-weight:400}
-.picker .close{float:right}.picker .search{width:100%;margin-bottom:8px}.picker ul{margin-top:12px}.picker li{padding:6px 0}
+.picker .close{float:right}.picker .search{width:100%}.picker .search-box{margin-bottom:8px}.picker ul{margin-top:12px}.picker li{padding:6px 0}
 .days .add-dinner{align-self:flex-start;min-height:36px;padding:4px 16px;font-size:.85rem}
 .days .add-dinner.more{background:none;padding:4px 0;min-height:28px;font-weight:500;text-decoration:underline}
 .slot>small{display:block}
@@ -280,3 +285,4 @@ main>.settings .settings{padding:0}
 .picker label.guest{display:flex;align-items:center;gap:10px;padding:6px 0}.picker label.guest input{width:auto;margin:0}.picker label.guest small{display:block;color:var(--mut)}
 .add-guest{flex-wrap:wrap}.add-guest input{flex:1;min-width:140px}
 .picker .others{display:flex;align-items:center;gap:10px;font-weight:600}.others input{width:80px;text-align:center}.others button{min-width:44px;font-size:1.3rem}.picker summary{cursor:pointer;min-height:32px;margin:12px 0 8px}
+.tag-choices summary{cursor:pointer;min-height:32px}.tag-choices .chips{margin-top:8px}

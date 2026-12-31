@@ -3,6 +3,7 @@ import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { allTags, autoMatches } from './core/tags';
 import { describeQuery, search } from './core/search';
+import { SearchInput } from './SearchInput';
 import { removeAuto, restoreAuto, tagCounts } from './core/tag-edit';
 import { TagManager } from './TagManager';
 import { today, useStore } from './store';
@@ -40,7 +41,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [units, setUnits] = useUnits();
   const [cooking, setCooking] = useState<Recipe | null>(null);
   const [q, setQ] = useState('');
-  const [tag, setTag] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
   const [only, setOnly] = useState<CookStatus | ''>('');
   const [favs, setFavs] = useState(false);
   const [msg, setMsg] = useState('');
@@ -82,12 +83,14 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const rules = st.settings.tagRules;
   const tags = useMemo(() => tagCounts(st.recipes, rules).map((c) => c.tag), [st.recipes, rules]);
   // A renamed or deleted tag no longer filters anything.
-  const picked = tags.includes(tag) ? tag : '';
+  const picked = useMemo(() => chosen.filter((t) => tags.includes(t)), [chosen, tags]);
   const groups = useMemo(() => {
     const g: Record<CookStatus, Recipe[]> = { cooked: [], planned: [], 'not-cooked': [] };
     for (const { recipe: r } of search(st.recipes, q, { log: st.log, plan: st.plan, settings: st.settings, today: today() })) {
       if (favs && !r.favorite) continue;
-      if (picked && !allTags(r, rules).some((t) => t.toLowerCase() === picked.toLowerCase())) continue;
+      // Every chosen tag has to be there.
+      const mine = picked.length ? allTags(r, rules).map((t) => t.toLowerCase()) : [];
+      if (!picked.every((t) => mine.includes(t.toLowerCase()))) continue;
       g[recipeStatus(r, st.log, st.plan)].push(r);
     }
     return g;
@@ -179,20 +182,21 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
         </div>
         <div className="search">
-          <input className="search" type="search" aria-label="Search recipes" placeholder={st.loading ? 'Search' : `Search ${st.recipes.length.toLocaleString()} recipes: “quick chicken”`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput value={q} onChange={setQ} />
           {understood.length > 0 && <p className="dim understood" role="status">Showing: {understood.join(' · ')}</p>}
         </div>
         <div className="chips">
           <button aria-pressed={!only} onClick={() => setOnly('')}>All</button>
           {STATUS_ORDER.map((s) => <button key={s} aria-pressed={only === s} onClick={() => setOnly(s)}>{STATUS_LABEL[s]}</button>)}
           <button aria-pressed={favs} onClick={() => setFavs(!favs)}>♥ Favorites</button>
-          <select aria-label="Tag" value={picked} onChange={(e) => setTag(e.target.value)}>
-            <option value="">All tags</option>
-            {tags.map((t) => <option key={t}>{t}</option>)}
+          <select aria-label="Filter by tag" value="" onChange={(e) => setChosen([...picked, e.target.value])}>
+            <option value="" disabled>{picked.length ? 'Add a tag' : 'Tags'}</option>
+            {tags.filter((t) => !picked.includes(t)).map((t) => <option key={t}>{t}</option>)}
           </select>
+          {picked.map((t) => <button key={t} aria-pressed aria-label={`Remove the ${t} filter`} onClick={() => setChosen(picked.filter((x) => x !== t))}>{t} ×</button>)}
         </div>
       </header>}
-      {view === 'Library' && !st.loading && upcoming.length > 0 && !q && !picked && !only && !favs &&
+      {view === 'Library' && !st.loading && upcoming.length > 0 && !q && !picked.length && !only && !favs &&
         <UpcomingDinners dinners={upcoming} today={now} photos={st.photos} onOpen={setOpen} />}
       {msg && <p className="msg">{msg}</p>}
       {st.error && <p className="msg">{st.error}</p>}
