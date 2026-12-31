@@ -6,6 +6,11 @@ Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person r
     npm install && npm run dev     # run locally on sample data (localStorage)
     npm test                       # tests, including database access rules
 
+## Search
+The search boxes take plain language: "quick chicken we haven't made, no mushrooms", "favorites under an hour",
+"tofu or chickpea dinner". The rules are in `src/core/search.ts` (no AI service). Leaving food out is a text match,
+not a dietary guarantee, and time limits only find recipes that list a time.
+
 ## On a phone
 The app installs to the home screen: Safari's Share > "Add to Home Screen" on iPhone, or "Install app" in Chrome's menu on
 Android. It still needs a connection. On iPhone the installed app keeps its own sign-in, and emailed links open in Safari,

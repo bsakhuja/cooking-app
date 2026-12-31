@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { isDinner, type DraftSlot } from './core/planner';
+import { describeQuery, search } from './core/search';
 import { recipeStatus, stars } from './core/status';
-import type { Store } from './store';
+import { today, type Store } from './store';
 import { Thumb } from './ui';
 
 const SHOWN = 40; // a large library is searched, not scrolled
@@ -19,20 +20,20 @@ export function DinnerPicker({ title, st, onDay, planned, suggestion, onPick, on
 }) {
   const [q, setQ] = useState('');
   const [none, setNone] = useState(false);
-  const query = q.trim().toLowerCase();
-  const found = st.recipes
-    .filter((r) => !onDay.has(r.id) && r.ingredients.length > 0 &&
-      (!query || r.title.toLowerCase().includes(query) || r.ingredients.some((i) => i.name.toLowerCase().includes(query))))
-    // Dinners first, and title matches ahead of ingredient matches.
-    .map((r) => ({ r, rank: (r.title.toLowerCase().includes(query) ? 0 : 2) + (isDinner(r, st.settings) ? 0 : 1) }))
+  const candidates = st.recipes.filter((r) => !onDay.has(r.id) && r.ingredients.length > 0);
+  const found = search(candidates, q, { log: st.log, plan: st.plan, settings: st.settings, today: today() })
+    // Dinners first, and title matches ahead of tag and ingredient matches.
+    .map(({ recipe: r, rank }) => ({ r, rank: rank * 2 + (isDinner(r, st.settings) ? 0 : 1) }))
     .sort((a, b) => a.rank - b.rank || a.r.title.localeCompare(b.r.title));
+  const understood = describeQuery(q);
 
   return (
     <aside className="sheet" onClick={onClose}>
       <div className="picker" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
         <button className="close" onClick={onClose}>Cancel</button>
         <h3>{title}</h3>
-        <input className="search" type="search" autoFocus aria-label="Search recipes" placeholder="Title or ingredient" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="search" type="search" autoFocus aria-label="Search recipes" placeholder="e.g. “quick chicken, no mushrooms”" value={q} onChange={(e) => setQ(e.target.value)} />
+        {understood.length > 0 && <p className="dim understood" role="status">Showing: {understood.join(' · ')}</p>}
         <button onClick={() => { const s = suggestion(); if (s) onPick(s.recipeId, s.reason); else setNone(true); }}>Pick one for me</button>
         {none && <p className="msg">Nothing else fits the planner's rules. Choose one below.</p>}
         <ul>
