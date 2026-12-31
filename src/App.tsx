@@ -19,6 +19,7 @@ import { Groceries } from './Groceries';
 import { AddRecipe } from './AddRecipe';
 import { CookHistory, HistoryView, RatePrompt, type Rating } from './History';
 import { draftFromHash } from './core/recipe-page';
+import { recipesInFile } from './core/recipe-file';
 import { draftFromRecipe, refreshDraft, type Draft } from './core/draft';
 import { byWeight, convertText, usesUsUnits } from './core/units';
 import { UnitSelect, useUnits } from './UnitSelect';
@@ -97,7 +98,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const guestMeal = (r: Recipe) => nextGuestMeal(r, now, st.weeks, st.plan, st.settings);
   const openGuests = open ? guestMeal(open) : undefined;
 
-  // A Crouton export is one .crumb file per recipe, so accept many at once and read them one by one.
+  // Some apps export one file per recipe, so accept many at once and read them one by one.
   async function onFiles(files: File[]) {
     if (!files.length || busy) return;
     setBusy(true);
@@ -115,8 +116,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
     for (const [n, f] of files.entries()) {
       if (n % 50 === 0) setMsg(`Reading ${n} of ${files.length}…`);
       try {
-        const json = JSON.parse(await f.text());
-        for (const item of Array.isArray(json) ? json : (json.recipes ?? [json])) {
+        for (const item of await recipesInFile(f)) {
           const { images: _images, sourceImage: _sourceImage, ...rest } = item; // free the photo data early
           parsed.push(rest);
         }
@@ -134,7 +134,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
     }
   }
 
-  // Photos go to recipes that have none yet, matched on Crouton's uuid, so a re-run resumes where it stopped.
+  // Photos go to recipes that have none yet, matched on the id from the file, so a re-run resumes where it stopped.
   async function importPhotos(files: File[], recipes: Recipe[], summary: string) {
     const need = new Set(recipes.filter((r) => !r.photoCount).map((r) => r.id));
     let pending = new Map<string, number>();
@@ -143,8 +143,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
     for (const [n, f] of files.entries()) {
       if (n % 10 === 0) setMsg(`${summary} Adding photos, ${n} of ${files.length} files…`);
       try {
-        const json = JSON.parse(await f.text());
-        for (const item of Array.isArray(json) ? json : (json.recipes ?? [json])) {
+        for (const item of await recipesInFile(f)) {
           if (!need.has(item.uuid) || !item.images?.length) continue;
           for (const [i, image] of (item.images as string[]).entries()) await st.photos.put(item.uuid, i, await shrink(image));
           need.delete(item.uuid);
@@ -173,7 +172,6 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
         <h1>Recipes</h1>
         {!st.loading && <button className="primary add" onClick={() => setAdding(true)}>Add recipe</button>}
         <div className="head-actions">
-          {!st.loading && !busy && <label className="btn">Import from Crouton<input type="file" multiple accept=".json,.crumb,application/json" hidden onChange={(e) => onFiles([...(e.target.files ?? [])])} /></label>}
           {st.local && <button onClick={st.clearSamples}>Clear sample data</button>}
         </div>
         <div className="search">
@@ -299,6 +297,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       )}
       {adding && !st.loading && <AddRecipe
         initial={prefill} existing={st.recipes} importUrl={api?.importUrl} onClose={closeAdd}
+        onFiles={busy ? undefined : (files) => { closeAdd(); setView('Library'); onFiles(files); }}
         onUpdate={(recipe, page) => { closeAdd(); review(recipe, page); }}
         onSave={async (r) => { await st.addRecipe(r); closeAdd(); setOpen(r); }}
       />}

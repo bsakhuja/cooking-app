@@ -1,7 +1,7 @@
 # Simmer & Fig
 
 Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person ratings, cook mode
-(steps, timers, scaling, screen stays on), a rule-based weekly planner (draft, approve, carry-over; pick, change, add or remove dinners on any day; set leftovers nights and what they are from), Crouton importer (select all `.crumb` files; photos are shrunk to 1200px; re-running an import only fills gaps).
+(steps, timers, scaling, screen stays on), a rule-based weekly planner (draft, approve, carry-over; pick, change, add or remove dinners on any day; set leftovers nights and what they are from), file import from the Add recipe window (Crouton `.crumb`, Paprika, Mela or schema.org recipe JSON; photos are shrunk to 1200px; re-running an import only fills gaps).
 
     npm install && npm run dev     # run locally on sample data (localStorage)
     npm test                       # tests, including database access rules
@@ -47,7 +47,7 @@ leave; the owner cannot be removed.
 page's schema.org data. Sites that refuse that use the "Save recipe" bookmark copied from the same screen.
 Photos go through a connected AI agent, which needs migration `0004`.
 
-Open a recipe and choose "Edit" to change it. Importing from Crouton again does not undo edits.
+Open a recipe and choose "Edit" to change it. Importing the same files again does not undo edits.
 
 ## Connect an AI agent
 Add `<app URL>/api/mcp` as a remote MCP server in your agent. Agents with OAuth sign-in open the app, where you press
