@@ -79,7 +79,7 @@ export function useStore(remote?: Remote, people?: string[]) {
     },
     async updateRecipe(recipe: Recipe) {
       await remote?.updateRecipe(recipe);
-      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === recipe.id ? { ...recipe, rating: r.rating, markedCooked: r.markedCooked, photoCount: r.photoCount } : r)) }));
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === recipe.id ? { ...recipe, rating: r.rating, favorite: r.favorite, markedCooked: r.markedCooked, photoCount: r.photoCount } : r)) }));
     },
     clearSamples: () => {
       const ids = new Set(SAMPLE_RECIPES.map((r) => r.id));
@@ -104,6 +104,10 @@ export function useStore(remote?: Remote, people?: string[]) {
     rate(id: string, rating: number) {
       setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, rating } : r)) }));
       save(remote?.rate(id, rating));
+    },
+    setFavorite(id: string, favorite: boolean) {
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, favorite } : r)) }));
+      save(remote?.setFavorite(id, favorite));
     },
     markCooked(id: string, cooked: boolean) {
       setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === id ? { ...r, markedCooked: cooked } : r)) }));

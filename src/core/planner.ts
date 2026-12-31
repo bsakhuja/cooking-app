@@ -115,7 +115,7 @@ function candidates(input: PlanInput, taken: Set<string>): Candidate[] {
       const protein = proteinOf(r, settings);
       const inSeason = allTags(r, settings.tagRules).some((t) => t.toLowerCase() === now);
       // Source priority from the spec: NYT Cooking, then saved, then new ideas.
-      const score = (protein ? 3 : 0) + (inSeason ? 2 : 0) + (stars ?? 0) +
+      const score = (protein ? 3 : 0) + (inSeason ? 2 : 0) + (stars ?? 0) + (r.favorite ? 2 : 0) +
         (r.sourceType === 'nyt' ? 1 : r.sourceType === 'saved' ? 0.5 : 0) + random() * 4;
       const reason = [
         isNew ? 'New to you' : stars ? `Made before, rated ${stars}` : 'Made before',
