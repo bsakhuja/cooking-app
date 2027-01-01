@@ -78,11 +78,12 @@ export function useStore(remote?: Remote, people?: string[]) {
     /** Saved before it shows, so a failure leaves the form open to retry. */
     async addRecipe(recipe: Recipe) {
       await remote?.addRecipes([recipe]);
-      setS((p) => ({ ...p, recipes: [...p.recipes, recipe] }));
+      // The database stamps its own time; this one keeps "Newest added" right until the next load.
+      setS((p) => ({ ...p, recipes: [...p.recipes, { ...recipe, createdAt: new Date().toISOString() }] }));
     },
     async updateRecipe(recipe: Recipe) {
       await remote?.updateRecipe(recipe);
-      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === recipe.id ? { ...recipe, rating: r.rating, favorite: r.favorite, markedCooked: r.markedCooked, photoCount: r.photoCount } : r)) }));
+      setS((p) => ({ ...p, recipes: p.recipes.map((r) => (r.id === recipe.id ? { ...recipe, rating: r.rating, favorite: r.favorite, markedCooked: r.markedCooked, photoCount: r.photoCount, createdAt: r.createdAt } : r)) }));
     },
     clearSamples: () => {
       const ids = new Set(SAMPLE_RECIPES.map((r) => r.id));

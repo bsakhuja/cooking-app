@@ -46,7 +46,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 @keyframes roll-in{from{transform:translateY(100%)}}@keyframes roll-out{to{transform:translateY(-100%)}}.understood{margin:6px 2px 0;font-size:.85rem}.chips{grid-area:chips}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.chips select{max-width:180px}
+.chips select{max-width:180px}.chips select.sort{max-width:220px;margin-left:auto}
 .grid li{min-width:0;content-visibility:auto;contain-intrinsic-size:auto 101px;border-bottom:1px solid var(--line)}
 .card{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:14px;width:100%;background:none;border-radius:10px;padding:12px 0;text-align:left}
 .card>.pic{grid-row:1/-1;align-self:center}.card>b{grid-row:2}.card>small{grid-row:3}

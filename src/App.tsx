@@ -3,6 +3,7 @@ import { recipeStatus, stars, STATUS_LABEL, STATUS_ORDER } from './core/status';
 import type { CookStatus, Recipe } from './core/types';
 import { allTags, autoMatches } from './core/tags';
 import { describeQuery, search } from './core/search';
+import { sortRecipes, SORTS, type Sort } from './core/sort';
 import { SearchInput } from './SearchInput';
 import { removeAuto, restoreAuto, tagCounts } from './core/tag-edit';
 import { TagManager } from './TagManager';
@@ -47,6 +48,17 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [chosen, setChosen] = useState<string[]>([]);
   const [only, setOnly] = useState<CookStatus | ''>('');
   const [favs, setFavs] = useState(false);
+  // Remembered on this device.
+  const [sort, setSort] = useState<Sort>(() => {
+    try {
+      const saved = localStorage.getItem('sort');
+      return saved && saved in SORTS ? (saved as Sort) : 'name';
+    } catch { return 'name'; }
+  });
+  const chooseSort = (next: Sort) => {
+    setSort(next);
+    try { localStorage.setItem('sort', next); } catch { /* private mode: keep it for this visit */ }
+  };
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
@@ -98,8 +110,9 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       if (!picked.every((t) => mine.includes(t.toLowerCase()))) continue;
       g[recipeStatus(r, st.log, st.plan)].push(r);
     }
+    for (const s of STATUS_ORDER) g[s] = sortRecipes(g[s], sort, st.log);
     return g;
-  }, [st.recipes, st.log, st.plan, st.settings, rules, q, picked, favs]);
+  }, [st.recipes, st.log, st.plan, st.settings, rules, q, picked, favs, sort]);
   const understood = describeQuery(q);
 
   const now = today();
@@ -195,6 +208,9 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
             {tags.filter((t) => !picked.includes(t)).map((t) => <option key={t}>{t}</option>)}
           </select>
           {picked.map((t) => <button key={t} aria-pressed aria-label={`Remove the ${t} filter`} onClick={() => setChosen(picked.filter((x) => x !== t))}>{t} ×</button>)}
+          <select className="sort" aria-label="Sort recipes" value={sort} onChange={(e) => chooseSort(e.target.value as Sort)}>
+            {Object.entries(SORTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
         </div>
       </header>}
       {msg && <p className="msg">{msg}</p>}
