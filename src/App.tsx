@@ -28,6 +28,7 @@ import { forgetThumb, Icon, Thumb, type IconName } from './ui';
 import { Loading } from './Loading';
 import { Appearance } from './Appearance';
 import { nightLabel } from './core/upcoming';
+import { AddToPlan } from './AddToPlan';
 import { nextScaledMeal } from './core/servings';
 import { GuestList } from './Guests';
 import { dismissRating, HomeView } from './Home';
@@ -49,6 +50,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Recipe | null>(null);
   const [rating, setRating] = useState<Rating | null>(null);
+  const [planning, setPlanning] = useState<Recipe | null>(null);
   const [view, setView] = useState<(typeof TABS)[number]>('Home');
   const [weekShown, setWeekShown] = useState<string>(); // the week to open on, when Home sends you there
   const [adding, setAdding] = useState(!!bookmarked);
@@ -272,7 +274,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
               )}
               <div className="actions">
                 <button className="primary grow" onClick={() => { setCooking(open); setOpen(null); }}>Start cooking</button>
-                <button onClick={() => st.togglePlan(open.id)}>{st.plan.some((p) => p.recipeId === open.id) ? 'Remove from plan' : 'Add to plan'}</button>
+                <button onClick={() => setPlanning(open)}>Add to meal plan</button>
                 <button onClick={() => { setRating({ recipe: open, cooked: true }); }}>I cooked this</button>
                 <button onClick={() => { setEditing(open); setOpen(null); }}>Edit</button>
                 {api && /^https?:/.test(open.sourceUrl ?? '') && <button disabled={!!importing} onClick={() => reimport(open)}>{importing === open.id ? 'Re-importing…' : 'Re-import'}</button>}
@@ -307,6 +309,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
           </div>
         </aside>
       )}
+      {planning && <AddToPlan st={st} recipe={planning} onClose={() => setPlanning(null)} />}
       {adding && !st.loading && <AddRecipe
         initial={prefill} existing={st.recipes} importUrl={api?.importUrl} onClose={closeAdd}
         onFiles={busy ? undefined : (files) => { closeAdd(); setView('Library'); onFiles(files); }}
