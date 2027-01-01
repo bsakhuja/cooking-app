@@ -28,14 +28,14 @@ beforeAll(async () => {
     grant usage on schema auth, public to anon, authenticated;
     create schema storage;
     create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-    create table storage.objects (bucket_id text, name text, owner uuid, owner_id text);
+    create table storage.objects (bucket_id text, name text, metadata jsonb, owner uuid, owner_id text);
     alter table storage.objects enable row level security;
     create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
     grant usage on schema storage to authenticated;
     grant select, insert, update, delete on storage.objects to authenticated;
     insert into auth.users (id, email) values ('${A}', 'a@example.com'), ('${B}', 'b@example.com'), ('${C}', 'c@example.com');
   `);
-  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql', '0006_household_members.sql', '0007_explicit_invites_and_limits.sql', '0008_oauth.sql', '0009_favorites.sql', '0011_delete_account.sql'])
+  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql', '0006_household_members.sql', '0007_explicit_invites_and_limits.sql', '0008_oauth.sql', '0009_favorites.sql', '0010_abuse_limits.sql', '0011_delete_account.sql'])
     await db.exec(readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
   await as(A, 'a@example.com');
   home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
@@ -273,7 +273,7 @@ describe('household migration with someone added by hand', () => {
       grant usage on schema auth, public to anon, authenticated;
       create schema storage;
       create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-      create table storage.objects (bucket_id text, name text, owner uuid, owner_id text);
+      create table storage.objects (bucket_id text, name text, metadata jsonb, owner uuid, owner_id text);
       create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
       insert into auth.users values ('${A}', 'a@example.com', '2026-01-01'), ('${B}', 'b@example.com', '2026-03-01');
     `);
@@ -306,6 +306,70 @@ describe('household migration with someone added by hand', () => {
   });
 });
 
+describe('abuse limits', () => {
+  const admin = (sql: string) => db.exec(`reset role; ${sql}`);
+  const anon = (t: string) => db.exec(`reset role; set test.uid = ''; set request.headers = '{"x-household-token":"${t}"}'; set role anon;`);
+  const ask = async (fn: string) => (await db.query<{ ok: boolean }>(`select ${fn}() ok`)).rows[0].ok;
+  const token = 'cook_' + 'e'.repeat(64);
+  const add = () => db.exec(`insert into access_tokens (token_hash, household_id) values (encode(sha256(convert_to('${token}','UTF8')),'hex'), '${home}')`);
+  beforeAll(() => admin(`delete from access_tokens`));
+
+  it('counts imports per person and agent requests per household', async () => {
+    await as(A, 'a@example.com');
+    expect(await ask('take_import_quota')).toBe(true);
+    await admin(`update usage_counts set n = 60`);
+    await as(A, 'a@example.com');
+    expect(await ask('take_import_quota')).toBe(false);
+    await admin(`update usage_counts set n = 200, bucket = bucket - interval '2 hours'`);
+    await as(A, 'a@example.com');
+    expect(await ask('take_import_quota')).toBe(false); // daily limit
+    await expect(db.query(`select * from usage_counts`)).rejects.toThrow(/permission denied/);
+    await expect(db.query(`select count_use('${A}', 'import', 9999, 9999)`)).rejects.toThrow(/permission denied/);
+    await expect(ask('take_agent_quota')).rejects.toThrow(/permission denied/);
+    await anon('unknown');
+    expect(await ask('take_agent_quota')).toBe(false);
+  });
+  it('expires tokens after 90 days, and members cannot extend that', async () => {
+    await as(A, 'a@example.com');
+    await add();
+    await expect(db.exec(`insert into access_tokens (token_hash, household_id, expires_at) values ('${'a'.repeat(64)}', '${home}', '2999-01-01')`)).rejects.toThrow(/permission denied/);
+    await expect(db.exec(`update access_tokens set expires_at = '2999-01-01'`)).rejects.toThrow(/permission denied/);
+    await anon(token);
+    expect(await ask('take_agent_quota')).toBe(true);
+    expect(await count('recipes')).toBeGreaterThan(0);
+    await admin('');
+    const days = (await db.query<{ d: number }>(`select round(extract(epoch from expires_at - now()) / 86400)::int d from access_tokens`)).rows[0].d;
+    expect(days).toBe(90);
+    await admin(`update access_tokens set expires_at = now() - interval '1 second'`);
+    await anon(token);
+    expect(await count('recipes')).toBe(0);
+    await db.exec(`reset request.headers`);
+  });
+  it('stops a household filling tables', async () => {
+    await as(A, 'a@example.com');
+    const invites = (n: number) => db.exec(`insert into household_invites (household_id, email, person_name)
+      select '${home}', 'x' || i || '@example.com', 'Guest ' || i from generate_series(1, ${n}) i`);
+    await expect(invites(21)).rejects.toThrow(/reached its limit/);
+    await invites(5);
+    await expect(db.exec(`insert into cook_log (household_id, recipe_id, date, notes) values ('${home}', 'r1', '2026-01-02', repeat('x', 10001))`)).rejects.toThrow(/cook_log_size/);
+  });
+  it('stops photo uploads once the household is full', async () => {
+    const put = (name: string, size: number) => db.exec(`insert into storage.objects values ('photos', '${home}/r1/${name}.jpg', '{"size": ${size}}')`);
+    await as(A, 'a@example.com');
+    await put('1', 262144000);
+    await expect(put('2', 1)).rejects.toThrow(/row-level security/);
+    await expect(db.exec(`update storage.objects set metadata = '{"size": 5}'`)).rejects.toThrow(/row-level security/);
+    await expect(db.exec(`insert into household_limits values ('${home}', 999999999999)`)).rejects.toThrow(/permission denied/);
+    await admin(`insert into household_limits values ('${home}', 1073741824)`);
+    await as(A, 'a@example.com');
+    await put('2', 1);
+  });
+  it('can be run again', async () => {
+    await admin('');
+    await db.exec(readFileSync(new URL('./migrations/0010_abuse_limits.sql', import.meta.url), 'utf8'));
+  });
+});
+
 describe('account deletion', () => {
   const D = '00000000-0000-0000-0000-00000000000d';
   const E = '00000000-0000-0000-0000-00000000000e';
@@ -327,7 +391,7 @@ describe('account deletion', () => {
     await as(E, 'e@example.com');
     await db.query(`select join_household('${house}')`);
     await admin();
-    await db.exec(`insert into storage.objects values ('photos', '${house}/x/0.jpg', '${D}', '${D}')`);
+    await db.exec(`insert into storage.objects (bucket_id, name, owner, owner_id) values ('photos', '${house}/x/0.jpg', '${D}', '${D}')`);
   });
 
   it('is closed to signed-out callers', async () => {

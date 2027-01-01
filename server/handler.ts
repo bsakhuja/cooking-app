@@ -19,6 +19,9 @@ export async function handle(request: Request, url: string, key: string): Promis
   // A revoked token must answer 401 so the client signs in again. A database error is left for the tools to report.
   const home = await db.from('households').select('id').maybeSingle();
   if (!home.error && !home.data) return unauthorized('This access token is not valid', 'error="invalid_token", ');
+  // Only a clear "no" stops a request, so agents keep working until migration 0010 has been run.
+  if ((await db.rpc('take_agent_quota')).data === false)
+    return new Response('Too many requests. Try again later.', { status: 429, headers: { 'Retry-After': '3600' } });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await buildServer(db).connect(transport);
   return transport.handleRequest(request);
