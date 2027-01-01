@@ -193,12 +193,6 @@ export function useStore(remote?: Remote, people?: string[]) {
         await addLog();
       })());
     },
-    togglePlan(id: string) {
-      const on = s.plan.some((x) => x.recipeId === id);
-      const slot: PlanSlot = { date: today(), meal: 'dinner', recipeId: id };
-      setS((p) => ({ ...p, plan: on ? p.plan.filter((x) => x.recipeId !== id) : [...p.plan, slot] }));
-      save(on ? remote?.unplan(id) : remote?.plan(slot));
-    },
   };
 }
 
