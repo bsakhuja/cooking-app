@@ -5,7 +5,7 @@
 import { EMPTY_WEEK, hasWord, recipeText, weekStart, type Settings, type Week } from './planner.js';
 import type { Recipe } from './types.js';
 
-export interface Guest { id: string; name: string; avoid: string[] }
+export interface Guest { id: string; name: string; avoid: string[]; likes?: string[] }
 export interface GuestNight { ids: string[]; others: number } // saved guests, plus people without a profile
 
 export const guestNight = (date: string, weeks: Record<string, Week>): GuestNight | undefined =>

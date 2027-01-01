@@ -7,7 +7,7 @@ import { extraPeople } from './guests.js';
 import type { Settings, Week } from './planner.js';
 
 export interface Away { from: string; to: string } // both days included
-export interface Eater { id: string; name: string; portion: number; away?: Away[] } // portion 1 is an adult's
+export interface Eater { id: string; name: string; portion: number; away?: Away[]; likes?: string[] } // portion 1 is an adult's
 
 export const DEFAULT_AT_HOME = 2;
 
@@ -37,6 +37,25 @@ export function withAbsent(week: Week, date: string, id: string, out: boolean): 
   const ids = out ? [...before.filter((x) => x !== id), id] : before.filter((x) => x !== id);
   return { ...week, absent: ids.length ? { ...rest, [date]: ids } : rest };
 }
+
+const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** Marks these people away, joining dates that overlap or touch and dropping trips that ended before `keepFrom`. */
+export function addAway(eaters: Eater[], ids: string[], trip: Away, keepFrom: string): Eater[] {
+  return eaters.map((e) => {
+    if (!ids.includes(e.id)) return e;
+    const away: Away[] = [];
+    for (const a of [...(e.away ?? []), trip].sort((x, y) => x.from.localeCompare(y.from))) {
+      const last = away[away.length - 1];
+      if (last && a.from <= dayAfter(last.to)) { if (a.to > last.to) last.to = a.to; } else away.push({ ...a });
+    }
+    return { ...e, away: away.filter((a) => a.to >= keepFrom) };
+  });
+}
+
+/** One tap on the away calendar: the first day, then the last. A third tap, or an earlier day, starts again. */
+export const pickDay = (picked: Away | undefined, day: string): Away =>
+  picked && picked.from === picked.to && day > picked.from ? { from: picked.from, to: day } : { from: day, to: day };
 
 /** The settings with a new household list. The plain headcount is kept in step for older copies of the apps. */
 export const withEaters = (settings: Settings, eaters: Eater[]): Settings =>

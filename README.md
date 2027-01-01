@@ -11,9 +11,10 @@ Tap the heart on a recipe. Favorites are shared by the household, have their own
 slightly preferred by the weekly draft. Needs `supabase/migrations/0009_favorites.sql`.
 
 ## Who's eating
-List the household under Settings (or from the Week tab), with portion sizes; children need no sign-in. Each night shows
-everyone as a chip; tap one to leave them out, or set away dates once for a trip. Dinner scales and the grocery list
-follow, and a night with nobody eating is skipped.
+Settings > Household is the one list of who eats here (portion sizes, likes, children without a sign-in) and who can
+sign in; the two are matched by name. Each night on the Week tab shows them as chips beside that night's guests; tap one
+to leave them out. "Someone away?" marks a trip: pick the people, tap the first and last day. Dinner scales and the
+grocery list follow, and a night with nobody eating is skipped. Likes nudge the weekly draft; avoid words still win.
 
 ## Search
 The search boxes take plain language: "quick chicken we haven't made, no mushrooms", "favorites under an hour",

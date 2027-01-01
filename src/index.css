@@ -344,7 +344,13 @@ main>.settings .settings{padding:0}
 .week .conflict .link{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit}.slot-actions select{width:auto}
 .tag-choices summary{cursor:pointer;min-height:32px}.tag-choices .chips{margin-top:8px}
 .who{display:flex;flex-wrap:wrap;gap:6px}.who button{min-height:30px;padding:2px 12px;font-size:.8rem}.who button[aria-pressed=false]{background:none;color:var(--mut);text-decoration:line-through;box-shadow:inset 0 0 0 1px var(--line)}.who button:disabled{opacity:.6}
-.week .household-link{align-self:flex-start}.eater{padding:8px 0;border-bottom:1px solid var(--line)}.eater select{width:auto}
-.away-add{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.away-add label{flex:1;min-width:130px}
+.week .household-link{align-self:flex-start}.eater{padding:8px 0;border-bottom:1px solid var(--line)}.eater select{width:auto}.eater small{display:block;color:var(--mut)}.eater label{display:block;margin:6px 0}
+.people{display:flex;flex-direction:column;gap:10px}
+.who .guest-chip{background:none;box-shadow:inset 0 0 0 1px var(--ink)}.who .add-chip{background:none;border:1px dashed var(--line);color:var(--mut)}
+.who button.choose[aria-pressed=false]{text-decoration:none;color:var(--ink)}.who button.choose[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.likes{display:block;font-size:.85rem;color:var(--rose);font-weight:600}
+.away{display:flex;flex-direction:column;gap:12px}.cal{max-width:360px}.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.cal-head button{min-width:44px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal-grid button{min-height:40px;padding:0;border-radius:12px;background:none}.cal-grid button.today{box-shadow:inset 0 0 0 1px var(--ink)}.cal-grid button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.trips{list-style:none;margin:0;padding:0}.settings .trips{padding:0}.trips li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
 .plan-sheet label{display:flex;align-items:center;gap:10px;margin:10px 0;font-weight:600}.plan-sheet label input,.plan-sheet label select{flex:1;min-width:0}
 .plan-sheet .planned-night{display:flex;justify-content:space-between;align-items:center;gap:10px}

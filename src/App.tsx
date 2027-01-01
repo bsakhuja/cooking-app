@@ -32,7 +32,8 @@ import { nightLabel } from './core/upcoming';
 import { AddToPlan } from './AddToPlan';
 import { nextScaledMeal } from './core/servings';
 import { GuestList } from './Guests';
-import { EaterList } from './Eaters';
+import { roster } from './core/eaters';
+import { likedBy, likeNote } from './core/likes';
 import { dismissRating, HomeView } from './Home';
 
 const TABS = ['Home', 'Library', 'Week', 'Groceries', 'History', 'Settings'] as const;
@@ -118,6 +119,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
   const now = today();
   const scaledMeal = (r: Recipe) => nextScaledMeal(r, now, st.weeks, st.plan, st.settings);
   const openScaled = open ? scaledMeal(open) : undefined;
+  const everyone = [...roster(st.settings), ...(st.settings.guests ?? [])];
 
   // Some apps export one file per recipe, so accept many at once and read them one by one.
   async function onFiles(files: File[]) {
@@ -223,8 +225,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {!st.loading && view === 'History' && <HistoryView st={st} onOpen={setOpen} />}
       {!st.loading && view === 'Settings' && <Appearance />}
       {!st.loading && view === 'Settings' && <SettingsForm settings={st.settings} onSave={st.saveSettings} />}
-      {!st.loading && view === 'Settings' && api && <Household api={api.household} onPeople={st.setPeople} />}
-      {!st.loading && view === 'Settings' && <EaterList st={st} />}
+      {!st.loading && view === 'Settings' && <Household st={st} api={api?.household} />}
       {!st.loading && view === 'Settings' && <GuestList st={st} />}
       {!st.loading && view === 'Settings' && <TagManager st={st} />}
       {!st.loading && view === 'Settings' && api && <Connect addToken={api.addToken} revokeTokens={api.revokeTokens} />}
@@ -284,6 +285,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                   </span>
                 ))}
               </p>
+              {likedBy(open, everyone, st.settings).length > 0 && <p className="likes">♥ {likeNote(likedBy(open, everyone, st.settings))}</p>}
               {(autoMatches(open, rules).length > 0 || !!rules?.removed?.[open.id]) && (
                 <p className="tag-note">
                   {autoMatches(open, rules).length > 0 && 'Dashed tags are automatic and can be wrong. Tap one to keep it, or × to remove it.'}

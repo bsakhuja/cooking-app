@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { AwayPlanner, tripLabel } from './Away';
+import { roster, withEaters, type Eater } from './core/eaters';
+import { words } from './core/words';
 import type { Remote } from './data/supabase';
+import { today, type Store } from './store';
 
 type Data = Awaited<ReturnType<Remote['household']['load']>>;
+type Api = Remote['household'];
 
-/** Who shares this household. The database enforces who may do what; this only offers what will work. */
-export function Household({ api, onPeople }: { api: Remote['household']; onPeople: (names: string[]) => void }) {
+const PORTIONS: [number, string][] = [[1.5, '1½ portions'], [1, '1 portion'], [0.75, '¾ portion'], [0.5, 'Half'], [0.25, '¼ portion']];
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Sign-ins for the household. The database enforces who may do what; this only offers what will work. */
+function useAccounts(api: Api | undefined, onPeople: (names: string[]) => void) {
   const [data, setData] = useState<Data>();
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    if (!api) return;
     const next = await api.load();
     setData(next);
     onPeople(next.members.map((m) => m.name));
@@ -29,51 +38,136 @@ export function Household({ api, onPeople }: { api: Remote['household']; onPeopl
     }
     setBusy(false);
   }
+  return { api, data, msg, setMsg, busy, run, owner: !!data?.members.some((m) => m.me && m.owner) };
+}
 
-  function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const f = new FormData(form);
-    run(async () => {
-      await api.invite(String(f.get('email')).trim().toLowerCase(), String(f.get('name')).trim());
-      form.reset();
-    });
-  }
+type Accounts = ReturnType<typeof useAccounts>;
 
-  const owner = data?.members.some((m) => m.me && m.owner);
+function SignInForm({ name, accounts }: { name: string; accounts: Accounts }) {
+  return (
+    <form className="actions" onSubmit={(e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      const email = String(new FormData(e.currentTarget).get('email')).trim().toLowerCase();
+      accounts.run(() => accounts.api!.invite(email, name));
+    }}>
+      <input name="email" type="email" aria-label={`Email for ${name}`} placeholder="Email, to let them sign in" required />
+      <button disabled={accounts.busy}>Invite</button>
+    </form>
+  );
+}
+
+/**
+ * Everyone in the household in one list: who eats here, how much and what they like, and who can sign in. A sign-in
+ * and a person at the table are matched by name. Changes save as they are made.
+ */
+export function People({ st, accounts }: { st: Store; accounts?: Accounts }) {
+  const eaters = roster(st.settings);
+  const members = accounts?.data?.members ?? [];
+  const invites = accounts?.data?.invites ?? [];
+  const owner = !!accounts?.owner;
+  const save = (next: Eater[]) => st.saveSettings(withEaters(st.settings, next));
+  const change = (id: string, patch: Partial<Eater>) => save(eaters.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  const named = (name: string): Eater => ({ id: crypto.randomUUID(), name, portion: 1 });
+  // Starting the list with someone new must not leave out those who already sign in.
+  const add = (name: string) => save([...(eaters.length ? eaters : members.map((m) => named(m.name))), named(name)]
+    .filter((e, i, all) => all.findIndex((x) => same(x.name, e.name)) === i));
+
+  const signIn = (name: string) => {
+    const m = members.find((x) => same(x.name, name));
+    const i = invites.find((x) => same(x.name, name));
+    const tags = m ? [m.me && 'You', m.owner && 'Owner', 'Can sign in'] : i ? [`Invited · ${i.email}`] : [];
+    const buttons = (
+      <>
+        {m && owner && !m.me && <button type="button" disabled={accounts!.busy} onClick={() => {
+          if (confirm(`Remove ${m.name}’s sign-in? They lose access right away. Their ratings and cook history stay.`)) accounts!.run(() => accounts!.api!.remove(m.id));
+        }}>Remove sign-in</button>}
+        {m?.me && !m.owner && <button type="button" onClick={() => {
+          if (confirm('Leave this household? You lose access to its recipes and plans.'))
+            accounts!.api!.remove(m.id).then(() => location.reload(), (e: Error) => accounts!.setMsg(e.message));
+        }}>Leave household</button>}
+        {!m && i && owner && <button type="button" disabled={accounts!.busy} onClick={() => accounts!.run(() => accounts!.api!.cancelInvite(i.email))}>Cancel invite</button>}
+      </>
+    );
+    return { tags: tags.filter(Boolean).join(' · '), buttons, invite: !m && !i && owner };
+  };
+
+  const others = [...members.map((m) => m.name), ...invites.map((i) => i.name)].filter((n, i, all) =>
+    !eaters.some((e) => same(e.name, n)) && all.findIndex((x) => same(x, n)) === i);
 
   return (
-    <div className="settings">
-      <h2>Household</h2>
-      {data && <ul className="members">
-        {data.members.map((m) => (
-          <li key={m.id}>
-            <span><b>{m.name}</b><small>{[m.me && 'You', m.owner && 'Owner'].filter(Boolean).join(' · ')}</small></span>
-            {owner && !m.me && <button type="button" disabled={busy} onClick={() => {
-              if (confirm(`Remove ${m.name}? They lose access right away. Their ratings and cook history stay.`)) run(() => api.remove(m.id));
-            }}>Remove</button>}
-            {m.me && !m.owner && <button type="button" disabled={busy} onClick={() => {
-              if (confirm('Leave this household? You lose access to its recipes and plans.'))
-                api.remove(m.id).then(() => location.reload(), (e: Error) => setMsg(e.message));
-            }}>Leave</button>}
-          </li>
-        ))}
-        {data.invites.map((i) => (
-          <li key={i.email}>
-            <span><b>{i.name}</b><small>Invited · {i.email}</small></span>
-            {owner && <button type="button" disabled={busy} onClick={() => run(() => api.cancelInvite(i.email))}>Cancel</button>}
-          </li>
-        ))}
-      </ul>}
-      {owner && <form className="settings" onSubmit={add}>
-        <label>Name<input name="name" maxLength={60} required /></label>
-        <label>Email<input name="email" type="email" required /></label>
-        <button className="primary" disabled={busy}>Add member</button>
-        <small>No email is sent from here. Ask them to open {location.origin} and sign in with this address, then accept the invite. This does not work for someone who has already set up their own household.</small>
-      </form>}
-      {data && !owner && <small>Only the household owner can add or remove other people.</small>}
-      {msg && <p className="msg">{msg}</p>}
-      <button type="button" onClick={() => api.signOut().catch((e: Error) => setMsg(e.message))}>Sign out</button>
+    <div className="people">
+      <small>Everyone here is counted at every dinner unless you leave them out or they are away. Add kids too; they need no sign-in.</small>
+      {eaters.map((e) => {
+        const s = signIn(e.name);
+        const next = e.away?.find((a) => a.to >= today());
+        return (
+          <div key={e.id} className="eater">
+            <div className="actions">
+              <span className="grow"><b>{e.name}</b>
+                <small>{[s.tags, next && `Away ${tripLabel(next)}`, e.likes?.length && `Likes ${e.likes.join(', ')}`].filter(Boolean).join(' · ')}</small>
+              </span>
+              <select aria-label={`Portion for ${e.name}`} value={e.portion} onChange={(x) => change(e.id, { portion: Number(x.target.value) })}>
+                {PORTIONS.map(([n, text]) => <option key={n} value={n}>{text}</option>)}
+              </select>
+            </div>
+            <details>
+              <summary>Edit {e.name}</summary>
+              <label>Likes, comma separated
+                <input key={String(e.likes)} defaultValue={e.likes?.join(', ')} placeholder="Optional, such as tacos, salmon" maxLength={200}
+                  onBlur={(x) => words(x.target.value).join() !== (e.likes ?? []).join() && change(e.id, { likes: words(x.target.value) })} />
+              </label>
+              {s.invite && <SignInForm name={e.name} accounts={accounts!} />}
+              <div className="actions">
+                <button type="button" onClick={() => confirm(`Stop counting ${e.name} at dinners?`) && save(eaters.filter((x) => x.id !== e.id))}>Remove from dinners</button>
+                {s.buttons}
+              </div>
+            </details>
+          </div>
+        );
+      })}
+      {others.map((name) => {
+        const s = signIn(name);
+        return (
+          <div key={name} className="eater">
+            <span><b>{name}</b><small>{[s.tags, 'Not counted at dinners'].filter(Boolean).join(' · ')}</small></span>
+            <div className="actions">
+              <button type="button" onClick={() => add(name)}>Count at dinners</button>
+              {s.buttons}
+            </div>
+          </div>
+        );
+      })}
+      <form className="actions" onSubmit={(x: FormEvent<HTMLFormElement>) => {
+        x.preventDefault();
+        const form = x.currentTarget;
+        const name = String(new FormData(form).get('name')).trim();
+        if (!name) return;
+        add(name);
+        form.reset();
+      }}>
+        <input name="name" aria-label="Name" placeholder="Add a person" maxLength={60} />
+        <button>Add</button>
+      </form>
     </div>
+  );
+}
+
+/** The one place in Settings for the household: people, away dates and sign-ins. */
+export function Household({ st, api }: { st: Store; api?: Api }) {
+  const accounts = useAccounts(api, st.setPeople);
+  const { data, owner, msg, setMsg } = accounts;
+  return (
+    <section className="settings">
+      <h2>Household</h2>
+      <People st={st} accounts={accounts} />
+      {roster(st.settings).length > 0 && <details>
+        <summary>Away dates</summary>
+        <AwayPlanner st={st} />
+      </details>}
+      {owner && <small>To let someone sign in, open them above and invite their email. No email is sent from here: ask them to open {location.origin}, sign in with that address and accept. This does not work for someone who has already set up their own household.</small>}
+      {data && !owner && <small>Only the household owner can invite or remove sign-ins.</small>}
+      {msg && <p className="msg">{msg}</p>}
+      {api && <button type="button" onClick={() => api.signOut().catch((e: Error) => setMsg(e.message))}>Sign out</button>}
+    </section>
   );
 }

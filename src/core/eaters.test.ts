@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromWeek, toWeek } from '../data/rows';
-import { homeOn, nobodyEating, withAbsent, withEaters, type Eater } from './eaters';
+import { addAway, homeOn, nobodyEating, pickDay, withAbsent, withEaters, type Eater } from './eaters';
 import { autoFactor } from './grocery';
 import { withGuests } from './guests';
 import { planReminder } from './home';
@@ -53,4 +53,17 @@ describe('who is eating', () => {
     expect(planReminder(mon, { weeks: {}, plan: [], settings: gone })).toBeNull();
   });
   it('survives a save and load', () => expect(toWeek(fromWeek(mon, allOut, false, 'h')).absent).toEqual(allOut.absent));
+});
+
+describe('away calendar', () => {
+  it('takes a first and then a last day', () => {
+    const one = pickDay(undefined, mon);
+    expect(pickDay(one, tue)).toEqual({ from: mon, to: tue });
+    expect(pickDay(pickDay(one, tue), '2027-01-09')).toEqual({ from: '2027-01-09', to: '2027-01-09' });
+    expect(pickDay(pickDay(undefined, tue), mon)).toEqual({ from: mon, to: mon });
+  });
+  it('joins trips that touch and drops old ones', () => {
+    const [a] = addAway([{ ...ben, away: [{ from: '2026-11-01', to: '2026-11-02' }, { from: '2027-01-05', to: '2027-01-07' }] }], ['b'], { from: '2027-01-08', to: '2027-01-09' }, '2026-12-20');
+    expect(a.away).toEqual([{ from: '2027-01-05', to: '2027-01-09' }]);
+  });
 });

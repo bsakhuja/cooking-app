@@ -59,7 +59,7 @@ export function buildServer(db: SupabaseClient): McpServer {
     instructions:
       'Meal planning for one household. To plan a week: call get_week, then search_recipes (dinners_only) and ' +
       'get_recipe to check ingredients against the dietary rules, then save_draft_week. Honor avoid words and ' +
-      'preferred proteins, keep each guest night clear of what those guests avoid, carry over unmade dinners, do not repeat recently cooked ones, and give a one-line ' +
+      'preferred proteins, lean toward what those eating that night like without repeating one favorite all week, keep each guest night clear of what those guests avoid, carry over unmade dinners, do not repeat recently cooked ones, and give a one-line ' +
       'reason per pick. Plan nothing on nobodyHome dates, and size picks to how many are eating. Drafts change nothing until a person approves them in the app. ' +
       'To add a recipe from a photo or pasted text, use save_recipe.',
   });
@@ -85,8 +85,9 @@ export function buildServer(db: SupabaseClient): McpServer {
       guestNights: Object.entries(week.guestNights ?? {}).map(([day, night]) => ({
         date: day, extraPeople: extraPeople(night, settings), who: guestLabel(night, settings),
         avoid: [...new Set(guestsAt(night, settings).flatMap((g) => g.avoid))],
+        likes: guestsAt(night, settings).flatMap((g) => (g.likes?.length ? [{ name: g.name, likes: g.likes }] : [])),
       })),
-      household: roster(settings).map((e) => ({ name: e.name, portion: e.portion })), householdPortions: fullHome(settings),
+      household: roster(settings).map((e) => ({ name: e.name, portion: e.portion, likes: e.likes })), householdPortions: fullHome(settings),
       partNights: dates.filter((d) => notEating(d, week, settings).length).map((d) => ({
         date: d, notEating: notEating(d, week, settings).map((e) => e.name), portionsAtHome: homeOn(d, week, settings),
       })),
