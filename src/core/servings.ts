@@ -2,14 +2,12 @@
  * Is there enough? How much each planned dinner makes, who eats from it (at the table and on later leftover
  * nights), and the scale to cook it at. Per-dinner scales live in the week, so this needs no database change.
  */
+import { fullHome, homeOn, nobodyEating, notEating } from './eaters.js';
 import { extraPeople, guestLabel, guestNight } from './guests.js';
 import { currentLeftover, dinnersOn } from './leftovers.js';
-import { autoFactor } from './grocery.js';
+import { autoFactor, plannedMeals } from './grocery.js';
 import { EMPTY_WEEK, weekStart, type Settings, type Week } from './planner.js';
 import type { PlanSlot, Recipe } from './types.js';
-
-export const DEFAULT_AT_HOME = 2;
-export const atHome = (settings: Settings) => settings.people ?? DEFAULT_AT_HOME;
 
 const weekOf = (date: string, weeks: Record<string, Week>) => weeks[weekStart(date)] ?? EMPTY_WEEK;
 export const scaleKey = (date: string, recipeId: string) => `${date}|${recipeId}`;
@@ -24,13 +22,22 @@ export function withScale(week: Week, date: string, recipeId: string, factor?: n
 
 /** The scale without a choice made for this dinner. */
 export const automaticScale = (date: string, recipe: Recipe, weeks: Record<string, Week>, settings: Settings) =>
-  autoFactor(recipe, settings.servings ?? 0, extraPeople(guestNight(date, weeks), settings), atHome(settings));
+  autoFactor(recipe, settings.servings ?? 0, extraPeople(guestNight(date, weeks), settings), fullHome(settings),
+    homeOn(date, weekOf(date, weeks), settings));
 
 export const dinnerScale = (date: string, recipe: Recipe, weeks: Record<string, Week>, settings: Settings) =>
   chosenScale(date, recipe.id, weeks) ?? automaticScale(date, recipe, weeks, settings);
 
 export const eating = (date: string, weeks: Record<string, Week>, settings: Settings) =>
-  weekOf(date, weeks).dinnersOut.includes(date) ? 0 : atHome(settings) + extraPeople(guestNight(date, weeks), settings);
+  weekOf(date, weeks).dinnersOut.includes(date)
+    ? 0 : homeOn(date, weekOf(date, weeks), settings) + extraPeople(guestNight(date, weeks), settings);
+
+/** Someone from the household is left out of this night, or away. */
+const short = (date: string, weeks: Record<string, Week>, settings: Settings) => notEating(date, weekOf(date, weeks), settings).length > 0;
+
+/** What the grocery list shops for: the planned meals, less dinners on nights when nobody is eating. */
+export const shoppingMeals = (start: string, plan: PlanSlot[], recipes: Recipe[], weeks: Record<string, Week>, settings: Settings) =>
+  plannedMeals(start, plan, recipes).filter((m) => m.meal !== 'dinner' || !nobodyEating(m.date, weekOf(m.date, weeks), settings));
 
 /** The later nights given to leftovers of this dinner. A night with its own dinner no longer counts. */
 export function leftoverNights(date: string, recipeId: string, weeks: Record<string, Week>, plan: PlanSlot[]): string[] {
@@ -63,27 +70,31 @@ export function portions(
   const leftovers = leftoverNights(date, recipe.id, weeks, plan);
   const tonight = eating(date, weeks, settings);
   const needed = leftovers.reduce((n, day) => n + eating(day, weeks, settings), tonight);
-  const check = !!extraPeople(guestNight(date, weeks), settings) || leftovers.length > 0 || !!chosenScale(date, recipe.id, weeks);
+  const check = !!extraPeople(guestNight(date, weeks), settings) || short(date, weeks, settings) || leftovers.length > 0 ||
+    !!chosenScale(date, recipe.id, weeks);
   const makes = recipe.servings ? recipe.servings * factor : undefined;
-  const short = check && makes !== undefined && makes < needed - 0.01;
+  const tooLittle = check && makes !== undefined && makes < needed - 0.01;
   return {
-    factor, eating: tonight, leftovers, needed, makes, short, check,
-    enough: short ? Math.ceil((needed / recipe.servings!) * 4) / 4 : undefined,
+    factor, eating: tonight, leftovers, needed, makes, short: tooLittle, check,
+    enough: tooLittle ? Math.ceil((needed / recipe.servings!) * 4) / 4 : undefined,
   };
 }
 
 export interface ScaledMeal { date: string; factor: number; makes: number; label: string }
 
-/** If the next night this recipe is on, from today, is not cooked as written for guests or by choice. */
+/** If the next night this recipe is on, from today, is not cooked as written for who is eating, or by choice. */
 export function nextScaledMeal(
   recipe: Recipe, today: string, weeks: Record<string, Week>, plan: PlanSlot[], settings: Settings,
 ): ScaledMeal | undefined {
   const drafted = Object.values(weeks).flatMap((w) => w.draft ?? []);
   const date = [...new Set([...plan, ...drafted].map((s) => s.date))].filter((d) => d >= today).sort()
-    .find((d) => dinnersOn(d, weeks, plan).includes(recipe.id));
+    .find((d) => dinnersOn(d, weeks, plan).includes(recipe.id) && !nobodyEating(d, weekOf(d, weeks), settings));
   if (!date || !recipe.servings) return undefined;
   const night = guestNight(date, weeks);
-  if (!extraPeople(night, settings) && !chosenScale(date, recipe.id, weeks)) return undefined;
+  if (!extraPeople(night, settings) && !short(date, weeks, settings) && !chosenScale(date, recipe.id, weeks)) return undefined;
   const factor = dinnerScale(date, recipe, weeks, settings);
-  return { date, factor, makes: recipe.servings * factor, label: guestLabel(night, settings) };
+  const guests = guestLabel(night, settings);
+  const missing = notEating(date, weekOf(date, weeks), settings).map((e) => e.name).join(', ');
+  const label = [guests && `with ${guests}`, missing && `without ${missing}`].filter(Boolean).join(', ');
+  return { date, factor, makes: recipe.servings * factor, label };
 }

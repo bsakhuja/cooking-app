@@ -10,6 +10,11 @@ Recipe library grouped Cooked / Planned / Not cooked, cook log with per-person r
 Tap the heart on a recipe. Favorites are shared by the household, have their own filter and search word, and are
 slightly preferred by the weekly draft. Needs `supabase/migrations/0009_favorites.sql`.
 
+## Who's eating
+List the household under Settings (or from the Week tab), with portion sizes; children need no sign-in. Each night shows
+everyone as a chip; tap one to leave them out, or set away dates once for a trip. Dinner scales and the grocery list
+follow, and a night with nobody eating is skipped.
+
 ## Search
 The search boxes take plain language: "quick chicken we haven't made, no mushrooms", "favorites under an hour",
 "tofu or chickpea dinner". The rules are in `src/core/search.ts` (no AI service). Leaving food out is a text match,

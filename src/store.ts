@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AUTO_NOTE, dueCooks, handledThrough, historyEdit } from './core/autolog';
+import { nobodyEating } from './core/eaters';
 import { parseCrouton, type ImportResult } from './core/crouton';
 import { keptNote } from './core/home';
 import { approve, DEFAULT_SETTINGS, editDraft, EMPTY_WEEK, withLeftover, weekStart, type DraftSlot, type Settings, type Week } from './core/planner';
@@ -45,7 +46,8 @@ export function useStore(remote?: Remote, people?: string[]) {
     swept.current = true;
     if (s.settings.autoLog === false) return;
     const out = Object.values(s.weeks).flatMap((w) => w.dinnersOut);
-    const due = dueCooks(s.plan, s.log, s.settings, out, today()).map((d) => ({ ...d, ratings: {}, notes: AUTO_NOTE }));
+    const empty = s.plan.map((x) => x.date).filter((d) => nobodyEating(d, s.weeks[weekStart(d)] ?? EMPTY_WEEK, s.settings));
+    const due = dueCooks(s.plan, s.log, s.settings, [...out, ...empty], today()).map((d) => ({ ...d, ratings: {}, notes: AUTO_NOTE }));
     const through = handledThrough(s.settings, today());
     if (!due.length && through === s.settings.autoLoggedThrough) return;
     (async () => {

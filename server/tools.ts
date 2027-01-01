@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { AUTO_NOTE, dueCooks } from '../src/core/autolog.js';
 import { recipeFromDraft } from '../src/core/draft.js';
 import { addDays, carryOver, DEFAULT_SETTINGS, isDinner, weekDates, weekStart, type Settings } from '../src/core/planner.js';
+import { fullHome, homeOn, nobodyEating, notEating, roster } from '../src/core/eaters.js';
 import { conflicts, extraPeople, guestsAt, guestLabel } from '../src/core/guests.js';
 import { recipeStatus, stars } from '../src/core/status.js';
 import { allTags } from '../src/core/tags.js';
@@ -59,12 +60,12 @@ export function buildServer(db: SupabaseClient): McpServer {
       'Meal planning for one household. To plan a week: call get_week, then search_recipes (dinners_only) and ' +
       'get_recipe to check ingredients against the dietary rules, then save_draft_week. Honor avoid words and ' +
       'preferred proteins, keep each guest night clear of what those guests avoid, carry over unmade dinners, do not repeat recently cooked ones, and give a one-line ' +
-      'reason per pick. Drafts change nothing until a person approves them in the app. ' +
+      'reason per pick. Plan nothing on nobodyHome dates, and size picks to how many are eating. Drafts change nothing until a person approves them in the app. ' +
       'To add a recipe from a photo or pasted text, use save_recipe.',
   });
 
   server.registerTool('get_week', {
-    description: 'Household planning settings plus one week: approved dinners, any draft, guest nights (who is coming and what they avoid), dinners out, leftover nights (plan no dinner on those), unmade carry-overs and recent cooks.',
+    description: 'Household planning settings plus one week: approved dinners, any draft, guest nights (who is coming and what they avoid), who in the household eats and which nights some are left out, dinners out, leftover nights (plan no dinner on those), unmade carry-overs and recent cooks.',
     inputSchema: { start: date.describe('Any date in the week, YYYY-MM-DD. Weeks start on Monday.') },
     annotations: { readOnlyHint: true },
   }, async (args) => {
@@ -77,14 +78,20 @@ export function buildServer(db: SupabaseClient): McpServer {
     const rows = ids.length ? (check(await db.from('recipes').select('id, title').in('id', ids)) as { id: string; title: string }[]) : [];
     const titles = new Map(rows.map((r) => [r.id, r.title]));
     const named = (id: string) => ({ id, title: titles.get(id) });
-    const { notDinner: _ids, tagRules: _tags, guests: _profiles, ...rules } = settings;
+    const { notDinner: _ids, tagRules: _tags, guests: _profiles, eaters: _eaters, ...rules } = settings;
     const week = row ? toWeek(row) : { guests: '', dinnersOut: [], draft: null };
     return json({
       start, dates, settings: rules, guests: week.guests,
       guestNights: Object.entries(week.guestNights ?? {}).map(([day, night]) => ({
         date: day, extraPeople: extraPeople(night, settings), who: guestLabel(night, settings),
         avoid: [...new Set(guestsAt(night, settings).flatMap((g) => g.avoid))],
-      })), dinnersOut: week.dinnersOut, leftoverNights: Object.keys(week.leftovers ?? {}), draft: week.draft,
+      })),
+      household: roster(settings).map((e) => ({ name: e.name, portion: e.portion })), householdPortions: fullHome(settings),
+      partNights: dates.filter((d) => notEating(d, week, settings).length).map((d) => ({
+        date: d, notEating: notEating(d, week, settings).map((e) => e.name), portionsAtHome: homeOn(d, week, settings),
+      })),
+      nobodyHome: dates.filter((d) => nobodyEating(d, week, settings)),
+      dinnersOut: week.dinnersOut, leftoverNights: Object.keys(week.leftovers ?? {}), draft: week.draft,
       approved: plan.filter((s) => dates.includes(s.date)).map((s) => ({ date: s.date, meal: s.meal, ...named(s.recipeId) })),
       carryOver: carried.map(named),
       cookedSince: log.filter((e) => e.date >= addDays(start, -7 * settings.excludeWeeks)).map((e) => ({ id: e.recipeId, date: e.date, ratings: e.ratings, notes: e.notes })),
@@ -144,6 +151,8 @@ export function buildServer(db: SupabaseClient): McpServer {
     const row = check(await db.from('plan_weeks').select('*').eq('start_date', start).maybeSingle());
     const week = row ? toWeek(row) : { guests: '', dinnersOut: [], draft: null };
     const draft = args.dinners.map((d) => ({ date: d.date, recipeId: d.recipe_id, reason: d.reason }));
+    const empty = args.dinners.filter((d) => nobodyEating(d.date, week, settings));
+    if (empty.length) throw new Error(`Nothing saved. Nobody is eating at home on: ${empty.map((d) => d.date).join(', ')}`);
     const clashes = args.dinners.flatMap((d) =>
       conflicts(found.find((r) => r.id === d.recipe_id)!, guestsAt(week.guestNights?.[d.date], settings))
         .map((c) => `${d.date}: ${c}`));

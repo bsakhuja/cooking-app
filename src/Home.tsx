@@ -34,7 +34,7 @@ export function HomeView({ st, onOpen, onCook, onRate, onWeek, onAdd }: {
   const now = today();
   const [later, setLater] = useState(() => read(LATER));
   const [turn, setTurn] = useState(0);
-  const data = { weeks: st.weeks, plan: st.plan };
+  const data = { weeks: st.weeks, plan: st.plan, settings: st.settings };
   const monday = weekStart(now);
   const reminder = planReminder(now, data);
   const upcoming = upcomingDinners(st.plan, st.recipes, now);
@@ -78,13 +78,13 @@ export function HomeView({ st, onOpen, onCook, onRate, onWeek, onAdd }: {
             {weekDates(monday).map((date) => {
               const n = night(date, data);
               const r = n.recipeId ? byId.get(n.recipeId) : undefined;
-              const what = r?.title ?? (n.out ? 'Eating out' : n.leftovers ? 'Leftovers' : 'Nothing planned');
+              const what = r?.title ?? (n.out ? 'Eating out' : n.leftovers ? 'Leftovers' : n.away ? 'Nobody home' : 'Nothing planned');
               return (
                 <button key={date} className={date === now ? 'today' : date < now ? 'past' : ''} aria-label={`${weekday(date)}: ${what}`}
                   title={what} onClick={() => (r ? onOpen(r) : onWeek(monday))}>
                   <span>{weekday(date)}</span>
                   {r ? <Thumb store={st.photos} id={r.id} title={r.title} count={r.photoCount} />
-                    : <span className="gap">{n.out ? 'Out' : n.leftovers ? '↺' : date < now ? '–' : '+'}</span>}
+                    : <span className="gap">{n.out ? 'Out' : n.leftovers ? '↺' : n.away || date < now ? '–' : '+'}</span>}
                   <span>{Number(date.slice(8))}</span>
                 </button>
               );

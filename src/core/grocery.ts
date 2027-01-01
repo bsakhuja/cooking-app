@@ -164,12 +164,19 @@ export const scaleFor = (recipe: Recipe, servings: number) =>
   servings > 0 && recipe.servings ? servings / recipe.servings : 1;
 
 /**
- * The scale for a dinner with `extra` guests. With a servings setting they are added to it. Without one, the
- * recipe is left as written until the people eating outnumber what it serves.
+ * The scale for a dinner, in portions: `atHome` is the whole household, `inHome` those eating that night and
+ * `extra` the guests. With a servings setting, that is the whole household's amount. Without one, a full table
+ * leaves the recipe as written until the people eating outnumber what it serves; with people missing, the
+ * recipe as written counts as the whole household and shrinks to match, to the next quarter.
  */
-export function autoFactor(recipe: Recipe, servings: number, extra: number, atHome: number): number {
-  if (!extra || !recipe.servings) return scaleFor(recipe, servings);
-  return servings ? (servings + extra) / recipe.servings : Math.max(1, (atHome + extra) / recipe.servings);
+export function autoFactor(recipe: Recipe, servings: number, extra: number, atHome: number, inHome = atHome): number {
+  const missing = inHome < atHome;
+  if ((!extra && !missing) || !recipe.servings) return scaleFor(recipe, servings);
+  if (servings) return (servings * (atHome ? inHome / atHome : 1) + extra) / recipe.servings;
+  const people = inHome + extra;
+  if (!missing) return Math.max(1, people / recipe.servings);
+  const factor = people < atHome ? people / atHome : Math.max(1, people / recipe.servings);
+  return Math.max(0.25, Math.ceil(factor * 4) / 4);
 }
 
 /** The dinners and lunches planned in a week that the list shops for. Leftovers need no shopping. */

@@ -18,7 +18,7 @@ describe('servings', () => {
   it('scales up when guests outnumber it', () => {
     expect(dinnerScale(friday, rice, guests(5), settings)).toBe(2);
     expect(dinnerScale(friday, rice, guests(5), { ...settings, servings: 4 })).toBe(2.5);
-    expect(nextScaledMeal(rice, monday, guests(5), plan, settings)).toMatchObject({ makes: 8, label: 'Sam, 5 more' });
+    expect(nextScaledMeal(rice, monday, guests(5), plan, settings)).toMatchObject({ makes: 8, label: 'with Sam, 5 more' });
   });
   it('warns when leftovers need more than it makes, until scaled', () => {
     const week = withLeftover(withLeftover(EMPTY_WEEK, '2027-01-09', { from: friday, recipeId: 'b' }), '2027-01-10', { from: friday, recipeId: 'b' });

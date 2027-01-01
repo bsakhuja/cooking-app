@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { nobodyEating } from './core/eaters';
 import { dinnersOn } from './core/leftovers';
 import { nextFreeNight } from './core/home';
 import { EMPTY_WEEK, weekStart } from './core/planner';
@@ -17,7 +18,7 @@ function plannedNights(id: string, st: Pick<Store, 'plan' | 'weeks'>, from: stri
 /** Puts a recipe on any dinner from today on. */
 export function AddToPlan({ st, recipe, onClose }: { st: Store; recipe: Recipe; onClose: () => void }) {
   const now = today();
-  const [date, setDate] = useState(() => nextFreeNight(now, { weeks: st.weeks, plan: st.plan }) ?? now);
+  const [date, setDate] = useState(() => nextFreeNight(now, { weeks: st.weeks, plan: st.plan, settings: st.settings }) ?? now);
   const [replacing, setReplacing] = useState(''); // the dinner to take off that night; none keeps what is there
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= now;
   const week = (valid && st.weeks[weekStart(date)]) || EMPTY_WEEK;
@@ -43,6 +44,7 @@ export function AddToPlan({ st, recipe, onClose }: { st: Store; recipe: Recipe; 
           {week.dinnersOut.includes(date) ? <p className="dim">Eating out that night. Adding a dinner replaces this.</p>
             : week.leftovers?.[date] ? <p className="dim">Leftovers that night. Adding a dinner replaces this.</p>
             : !dinners.length && <p className="dim">Nothing planned on {dayLabel(date)} yet.</p>}
+          {!week.dinnersOut.includes(date) && nobodyEating(date, week, st.settings) && <p className="dim">Nobody is home that night, so it stays off the grocery list.</p>}
           {!already && dinners.length > 0 && <label>Add it <select value={replacing} onChange={(e) => setReplacing(e.target.value)}>
             <option value="">as well</option>
             {dinners.map((id) => <option key={id} value={id}>instead of {title(id)}</option>)}
