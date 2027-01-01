@@ -62,6 +62,10 @@ asked whether to join (no invite email is sent, and new sign-ups must be allowed
 needs `0007_explicit_invites_and_limits.sql`, which also limits photo size and type and how much an account can store. The owner can remove people and others can
 leave; the owner cannot be removed.
 
+## Privacy and accounts
+The privacy policy and terms are `public/privacy.html` and `public/terms.html`. Settings has "Download my data" and
+"Delete my account"; deleting needs `supabase/migrations/0011_delete_account.sql`.
+
 ## Adding recipes
 "Add recipe" takes typed text or a link. Links are fetched by `api/import.ts` for signed-in users and read from the
 page's schema.org data. Sites that refuse that use the "Save recipe" bookmark copied from the same screen.

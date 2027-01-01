@@ -12,7 +12,8 @@ import { CookMode, IngredientList, WeightNote } from './CookMode';
 import { stepGroups } from './core/cook';
 import { shrink } from './data/photos';
 import { Photos } from './Photos';
-import type { Remote } from './data/supabase';
+import { supabase, type Remote } from './data/supabase';
+import { Account } from './Account';
 import { WeekView } from './Week';
 import { SettingsForm } from './SettingsForm';
 import { Connect } from './Connect';
@@ -229,6 +230,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {!st.loading && view === 'Settings' && <GuestList st={st} />}
       {!st.loading && view === 'Settings' && <TagManager st={st} />}
       {!st.loading && view === 'Settings' && api && <Connect addToken={api.addToken} revokeTokens={api.revokeTokens} />}
+      {!st.loading && view === 'Settings' && api && supabase && <Account db={supabase} />}
       {!st.loading && view === 'Library' && <>
         {STATUS_ORDER.filter((s) => !only || s === only).map((s) => (
           <section key={s} className="shelf">

@@ -1,0 +1,5 @@
+body { max-width: 44rem; margin: 0 auto; padding: 24px 16px 64px; font: 16px/1.55 system-ui, sans-serif; background: #fdf6f1; color: #241c22; }
+h1, h2 { line-height: 1.25; }
+h2 { margin-top: 2em; font-size: 1.15rem; }
+a { color: #a3345f; }
+@media (prefers-color-scheme: dark) { body { background: #171316; color: #f1eaee; } a { color: #f08fb4; } }

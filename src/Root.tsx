@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import App from './App';
 import SignIn from './SignIn';
 import Authorize from './Authorize';
+import { DeleteAccount, PolicyLinks } from './Account';
 import { loadHousehold, pendingInvites, remote, supabase, type Invite } from './data/supabase';
 import { Loading } from './Loading';
 
@@ -75,6 +76,8 @@ function SignedIn() {
         <button className="primary">Create</button>
         <p>{msg}</p>
         <button type="button" onClick={() => db.auth.signOut({ scope: 'local' })}>Sign out</button>
+        <small><PolicyLinks /></small>
+        <div className="settings"><DeleteAccount db={db} /></div>
       </form>
     );
   if (!home || !api) return msg ? <p>{msg}</p> : <Loading full />;
