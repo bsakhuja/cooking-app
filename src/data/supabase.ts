@@ -113,7 +113,10 @@ export function remote(db: SupabaseClient, household: string) {
     grocery: remoteGrocery(db, household),
     photos: {
       async put(recipeId: string, n: number, photo: Blob) {
-        check(await db.storage.from('photos').upload(photoPath(recipeId, n), photo, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' }));
+        const res = await db.storage.from('photos').upload(photoPath(recipeId, n), photo, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' });
+        // The access rules refuse an upload once the household's photo space is used up (migration 0010).
+        if (res.error?.message.includes('row-level security')) throw new Error('Your photo storage is full. Remove some photos to add more.');
+        check(res);
         version++;
       },
       async get(recipeId: string, n: number) {

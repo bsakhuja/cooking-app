@@ -72,5 +72,6 @@ export async function token(request: Request, url: string, key: string): Promise
   });
   if (error) return fail('server_error', 'Could not check the code.', 500);
   if (data !== true) return fail('invalid_grant', 'The code is wrong, used or expired.');
-  return reply({ access_token: access, token_type: 'Bearer' });
+  // 90 days, matching the default on access_tokens (migration 0010). There is no refresh token: the app asks again.
+  return reply({ access_token: access, token_type: 'Bearer', expires_in: 90 * 24 * 60 * 60 });
 }
