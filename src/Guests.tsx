@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { fullHome, homeOn } from './core/eaters';
+import { words } from './core/words';
 import { guestNight, guestsAt, withGuests, type Guest, type GuestNight } from './core/guests';
 import { EMPTY_WEEK } from './core/planner';
 import type { Store } from './store';
 
-const words = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 const CAUTION = 'Avoid words only match titles, tags and ingredients. Check recipes yourself for allergies.';
 
 function AddGuest({ onAdd }: { onAdd: (g: Guest) => void }) {
@@ -15,11 +15,13 @@ function AddGuest({ onAdd }: { onAdd: (g: Guest) => void }) {
       const f = new FormData(form);
       const name = String(f.get('name')).trim();
       if (!name) return;
-      onAdd({ id: crypto.randomUUID(), name, avoid: words(String(f.get('avoid'))) });
+      const likes = words(String(f.get('likes')));
+      onAdd({ id: crypto.randomUUID(), name, avoid: words(String(f.get('avoid'))), ...(likes.length && { likes }) });
       form.reset();
     }}>
       <input name="name" aria-label="Guest name" placeholder="Name" maxLength={60} />
       <input name="avoid" aria-label="Foods they avoid, comma separated" placeholder="Avoids, comma separated" maxLength={200} />
+      <input name="likes" aria-label="Foods they like, comma separated" placeholder="Likes, comma separated" maxLength={200} />
       <button>Add guest</button>
     </form>
   );
@@ -55,12 +57,12 @@ export function GuestSheet({ title, st, start, date, onClose }: { title: string;
               onChange={(e) => set(e.target.checked
                 ? { ids: [...night.ids, g.id], others: Math.max(0, night.others - 1) }
                 : { ...night, ids: night.ids.filter((id) => id !== g.id) })} />
-            <span><b>{g.name}</b>{g.avoid.length > 0 && <small>Avoids {g.avoid.join(', ')}</small>}</span>
+            <span><b>{g.name}</b>{g.avoid.length > 0 && <small>Avoids {g.avoid.join(', ')}</small>}{!!g.likes?.length && <small>Likes {g.likes.join(', ')}</small>}</span>
           </label>
         ))}
         {saved.length > 0 && <p><small>Ticked guests are included in the number above.</small></p>}
         <details>
-          <summary>Save a guest and what they avoid (optional)</summary>
+          <summary>Save a guest and what they like or avoid (optional)</summary>
           <AddGuest onAdd={(g) => {
             st.saveSettings({ ...st.settings, guests: [...saved, g] });
             set({ ids: [...night.ids, g.id], others: Math.max(0, night.others - 1) });
@@ -81,14 +83,17 @@ export function GuestList({ st }: { st: Store }) {
     <section className="settings">
       <h2>Guests</h2>
       {saved.map((g) => (
-        <div key={g.id} className="actions">
-          <label className="grow">{g.name} avoids
-            <input defaultValue={g.avoid.join(', ')} placeholder="Nothing noted" maxLength={200}
-              onBlur={(e) => {
-                const avoid = words(e.target.value);
-                if (avoid.join() !== g.avoid.join()) save(saved.map((x) => (x.id === g.id ? { ...x, avoid } : x)), `Saved ${g.name}`);
-              }} />
-          </label>
+        <div key={g.id} className="eater">
+          <b>{g.name}</b>
+          {(['avoid', 'likes'] as const).map((field) => (
+            <label key={field}>{field === 'avoid' ? 'Avoids' : 'Likes'}
+              <input defaultValue={g[field]?.join(', ')} placeholder="Nothing noted" maxLength={200} aria-label={`${g.name} ${field}`}
+                onBlur={(e) => {
+                  const next = words(e.target.value);
+                  if (next.join() !== (g[field] ?? []).join()) save(saved.map((x) => (x.id === g.id ? { ...x, [field]: next } : x)), `Saved ${g.name}`);
+                }} />
+            </label>
+          ))}
           <button type="button" aria-label={`Remove ${g.name}`} onClick={() => save(saved.filter((x) => x.id !== g.id), `Removed ${g.name}`)}>Remove</button>
         </div>
       ))}

@@ -7,6 +7,7 @@ import { allTags, type TagRules } from './tags.js';
 import type { CookLogEntry, PlanSlot, Recipe } from './types.js';
 import { settingsFor, type Guest, type GuestNight } from './guests.js';
 import { nobodyEating, type Eater } from './eaters.js';
+import { eatingOn, likedBy, likeNote, type Liked } from './likes.js';
 
 export interface Settings {
   nightsPerWeek: number; // cooking nights; the others are leftovers
@@ -129,11 +130,28 @@ function candidates(input: PlanInput, taken: Set<string>): Candidate[] {
 }
 
 /** Best candidate of the wanted kind (falling back to the other), penalising a repeated protein. */
-function pick(pool: Candidate[], wantNew: boolean, proteins: (string | undefined)[]): Candidate | undefined {
-  const value = (c: Candidate) => c.score - 4 * proteins.filter((p) => p && p === c.protein).length;
+function pick(pool: Candidate[], wantNew: boolean, proteins: (string | undefined)[], bonus: (c: Candidate) => number = () => 0): Candidate | undefined {
+  const value = (c: Candidate) => c.score + bonus(c) - 4 * proteins.filter((p) => p && p === c.protein).length;
   const kind = pool.filter((c) => c.isNew === wantNew);
   return (kind.length ? kind : pool).reduce<Candidate | undefined>((best, c) => (!best || value(c) > value(best) ? c : best), undefined);
 }
+
+const likeKey = (l: Liked) => `${l.name}|${l.word.toLowerCase()}`;
+
+/**
+ * What those eating that night like about a recipe, leaving out likes the week already serves, so one favorite
+ * does not crowd out the rest.
+ */
+function freshLikes(input: PlanInput, date: string, recipe: Recipe, others: { date: string; recipeId: string }[]): Liked[] {
+  const likers = (day: string) => eatingOn(day, input.week, input.settings);
+  const served = new Set(others.flatMap((s) => {
+    const r = input.recipes.find((x) => x.id === s.recipeId);
+    return r ? likedBy(r, likers(s.date), input.settings).map(likeKey) : [];
+  }));
+  return likedBy(recipe, likers(date), input.settings).filter((l) => !served.has(likeKey(l)));
+}
+const likeBonus = (liked: Liked[]) => 2 * Math.min(2, liked.length);
+const because = (reason: string, liked: Liked[]) => (liked.length ? `${reason} · ${likeNote(liked)}` : reason);
 
 /** Cooking nights spread across the days at home, so leftovers fill the gaps. */
 export function cookingNights(start: string, settings: Settings, week: Week): string[] {
@@ -162,12 +180,13 @@ export function draftWeek(input: PlanInput): DraftSlot[] {
   const pool = candidates(input, taken);
   let newLeft = input.settings.newPerWeek;
   for (const date of open) {
-    const c = pick(pool.filter((x) => !taken.has(x.recipe.id) && suits(x.recipe.id, date)), newLeft > 0, proteins);
+    const c = pick(pool.filter((x) => !taken.has(x.recipe.id) && suits(x.recipe.id, date)), newLeft > 0, proteins,
+      (x) => likeBonus(freshLikes(input, date, x.recipe, slots)));
     if (!c) continue;
     if (c.isNew) newLeft--;
     taken.add(c.recipe.id);
     proteins.push(c.protein);
-    slots.push({ date, recipeId: c.recipe.id, reason: c.reason });
+    slots.push({ date, recipeId: c.recipe.id, reason: because(c.reason, freshLikes(input, date, c.recipe, slots)) });
   }
   return slots.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -178,10 +197,12 @@ export function suggest(input: PlanInput, slots: DraftSlot[], date: string, repl
   const old = replacing ? byId.get(replacing) : undefined;
   const wantNew = old ? recipeStatus(old, input.log, input.plan) !== 'cooked' : false;
   const taken = new Set(slots.map((s) => s.recipeId));
-  const others = slots.filter((s) => s.date !== date || s.recipeId !== replacing).map((s) => byId.get(s.recipeId)).filter((r) => !!r);
+  const kept = slots.filter((s) => s.date !== date || s.recipeId !== replacing);
+  const others = kept.map((s) => byId.get(s.recipeId)).filter((r) => !!r);
   const night = settingsFor(date, input.settings, input.week);
-  const c = pick(candidates({ ...input, settings: night }, taken), wantNew, others.map((r) => proteinOf(r, input.settings)));
-  return c && { date, recipeId: c.recipe.id, reason: c.reason };
+  const c = pick(candidates({ ...input, settings: night }, taken), wantNew, others.map((r) => proteinOf(r, input.settings)),
+    (x) => likeBonus(freshLikes(input, date, x.recipe, kept)));
+  return c && { date, recipeId: c.recipe.id, reason: because(c.reason, freshLikes(input, date, c.recipe, kept)) };
 }
 
 /** The week with one day's leftovers set, or cleared without \`leftover\`. */
