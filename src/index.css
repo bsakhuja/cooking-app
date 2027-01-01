@@ -346,3 +346,5 @@ main>.settings .settings{padding:0}
 .who{display:flex;flex-wrap:wrap;gap:6px}.who button{min-height:30px;padding:2px 12px;font-size:.8rem}.who button[aria-pressed=false]{background:none;color:var(--mut);text-decoration:line-through;box-shadow:inset 0 0 0 1px var(--line)}.who button:disabled{opacity:.6}
 .week .household-link{align-self:flex-start}.eater{padding:8px 0;border-bottom:1px solid var(--line)}.eater select{width:auto}
 .away-add{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.away-add label{flex:1;min-width:130px}
+.plan-sheet label{display:flex;align-items:center;gap:10px;margin:10px 0;font-weight:600}.plan-sheet label input,.plan-sheet label select{flex:1;min-width:0}
+.plan-sheet .planned-night{display:flex;justify-content:space-between;align-items:center;gap:10px}

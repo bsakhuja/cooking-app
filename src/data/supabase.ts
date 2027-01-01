@@ -190,12 +190,6 @@ export function remote(db: SupabaseClient, household: string) {
       for (const s of removed)
         check(await db.from('plan_slots').delete().eq('household_id', household).eq('date', s.date).eq('meal', s.meal).eq('recipe_id', s.recipeId));
     },
-    async plan(slot: PlanSlot) {
-      check(await db.from('plan_slots').upsert({ household_id: household, date: slot.date, meal: slot.meal, recipe_id: slot.recipeId }));
-    },
-    async unplan(recipeId: string) {
-      check(await db.from('plan_slots').delete().eq('household_id', household).eq('recipe_id', recipeId));
-    },
   };
 }
 export type Remote = ReturnType<typeof remote>;
