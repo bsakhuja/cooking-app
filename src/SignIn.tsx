@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { authMessage, linkError } from './core/signin';
+import { PolicyLinks } from './Account';
 
 // Kept so the code box is still there if the phone reloads the app while you read your email.
 const SENT = 'signin-email';
@@ -78,6 +79,7 @@ export default function SignIn({ db }: { db: SupabaseClient }) {
       <button className="primary" disabled={busy}>Email me a sign-in link</button>
       {passwordInstead}
       <p>{msg}</p>
+      <small>By signing in you agree to the terms. <PolicyLinks /></small>
     </form>
   );
 }

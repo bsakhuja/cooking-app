@@ -28,14 +28,14 @@ beforeAll(async () => {
     grant usage on schema auth, public to anon, authenticated;
     create schema storage;
     create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-    create table storage.objects (bucket_id text, name text);
+    create table storage.objects (bucket_id text, name text, owner uuid, owner_id text);
     alter table storage.objects enable row level security;
     create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
     grant usage on schema storage to authenticated;
     grant select, insert, update, delete on storage.objects to authenticated;
     insert into auth.users (id, email) values ('${A}', 'a@example.com'), ('${B}', 'b@example.com'), ('${C}', 'c@example.com');
   `);
-  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql', '0006_household_members.sql', '0007_explicit_invites_and_limits.sql', '0008_oauth.sql'])
+  for (const file of ['0001_init.sql', '0002_photos.sql', '0003_claude_access.sql', '0004_claude_add_recipes.sql', '0005_grocery.sql', '0006_household_members.sql', '0007_explicit_invites_and_limits.sql', '0008_oauth.sql', '0009_favorites.sql', '0011_delete_account.sql'])
     await db.exec(readFileSync(new URL(`./migrations/${file}`, import.meta.url), 'utf8'));
   await as(A, 'a@example.com');
   home = (await db.query<{ id: string }>(`select create_household('Home', 'Person A') id`)).rows[0].id;
@@ -273,7 +273,7 @@ describe('household migration with someone added by hand', () => {
       grant usage on schema auth, public to anon, authenticated;
       create schema storage;
       create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-      create table storage.objects (bucket_id text, name text);
+      create table storage.objects (bucket_id text, name text, owner uuid, owner_id text);
       create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
       insert into auth.users values ('${A}', 'a@example.com', '2026-01-01'), ('${B}', 'b@example.com', '2026-03-01');
     `);
@@ -303,5 +303,64 @@ describe('household migration with someone added by hand', () => {
     const old = await older();
     for (const step of steps) await (step === 'join' ? join(old) : old.exec(step));
     expect(await state(old)).toEqual(done);
+  });
+});
+
+describe('account deletion', () => {
+  const D = '00000000-0000-0000-0000-00000000000d';
+  const E = '00000000-0000-0000-0000-00000000000e';
+  let house: string;
+  const admin = () => db.exec(`reset role; set test.uid = '';`);
+  const total = async (sql: string) => (await db.query<{ n: number }>(`select count(*)::int n from ${sql}`)).rows[0].n;
+
+  beforeAll(async () => {
+    await admin();
+    await db.exec(`insert into auth.users (id, email, created_at) values ('${D}', 'd@example.com', '2026-01-01'), ('${E}', 'e@example.com', '2026-02-01')`);
+    await as(D, 'd@example.com');
+    house = (await db.query<{ id: string }>(`select create_household('Two', 'Dee') id`)).rows[0].id;
+    await db.exec(`
+      insert into recipes (household_id, id, title) values ('${house}', 'x', 'Stew');
+      insert into cook_log (household_id, recipe_id, date, ratings) values ('${house}', 'x', '2026-03-01', '{"Dee": 5, "Eve": 3}');
+      update households set settings = '{"eaters": [{"name": "dee"}, {"name": "Eve"}]}' where id = '${house}';
+      insert into household_invites values ('${house}', 'e@example.com', 'Eve');
+    `);
+    await as(E, 'e@example.com');
+    await db.query(`select join_household('${house}')`);
+    await admin();
+    await db.exec(`insert into storage.objects values ('photos', '${house}/x/0.jpg', '${D}', '${D}')`);
+  });
+
+  it('is closed to signed-out callers', async () => {
+    await db.exec(`reset role; set test.uid = ''; set role anon;`);
+    await expect(db.query(`select delete_account()`)).rejects.toThrow(/permission denied/);
+  });
+
+  it('keeps a shared household, hands on ownership and removes only that person', async () => {
+    await as(D, 'd@example.com');
+    expect((await db.query(`select my_photo_paths()`)).rows).toEqual([]);
+    await db.query(`select delete_account()`);
+    await admin();
+    expect(await total(`auth.users where id = '${D}'`)).toBe(0);
+    expect((await db.query(`select user_id, is_owner from household_members where household_id = '${house}'`)).rows).toEqual([{ user_id: E, is_owner: true }]);
+    expect((await db.query(`select ratings from cook_log where household_id = '${house}'`)).rows).toEqual([{ ratings: { Eve: 3 } }]);
+    expect((await db.query(`select settings -> 'eaters' e from households where id = '${house}'`)).rows).toEqual([{ e: [{ name: 'Eve' }] }]);
+    expect(await total(`recipes where household_id = '${house}'`)).toBe(1);
+    expect(await total(`storage.objects where owner is null and owner_id is null and name like '${house}/%'`)).toBe(1);
+  });
+
+  it('deletes everything for the only member, once the photos are gone', async () => {
+    await as(E, 'e@example.com');
+    expect((await db.query(`select my_photo_paths() p`)).rows).toEqual([{ p: `${house}/x/0.jpg` }]);
+    await expect(db.query(`select delete_account()`)).rejects.toThrow(/photos/);
+    await admin();
+    await db.exec(`delete from storage.objects where name like '${house}/%'`);
+    await as(E, 'e@example.com');
+    await db.query(`select delete_account()`);
+    await admin();
+    for (const table of ['households where id', 'recipes where household_id', 'cook_log where household_id', 'household_members where household_id'])
+      expect(await total(`${table} = '${house}'`)).toBe(0);
+    expect(await total(`auth.users where id = '${E}'`)).toBe(0);
+    // The household from the other tests is untouched.
+    expect(await total(`households where id = '${home}'`)).toBe(1);
   });
 });
