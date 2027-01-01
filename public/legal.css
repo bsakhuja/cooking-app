@@ -2,5 +2,4 @@ body { max-width: 44rem; margin: 0 auto; padding: 24px 16px 64px; font: 16px/1.5
 h1, h2 { line-height: 1.25; }
 h2 { margin-top: 2em; font-size: 1.15rem; }
 a { color: #a3345f; }
-mark { background: #ffe58a; color: #241c22; padding: 0 3px; }
 @media (prefers-color-scheme: dark) { body { background: #171316; color: #f1eaee; } a { color: #f08fb4; } }
