@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { Captcha } from './Captcha';
 import { authMessage, linkError } from './core/signin';
+import { siteKey } from './turnstile';
 
 // Kept so the code box is still there if the phone reloads the app while you read your email.
 const SENT = 'signin-email';
@@ -22,31 +24,42 @@ export default function SignIn({ db }: { db: SupabaseClient }) {
   const [busy, setBusy] = useState(false);
   const [usePassword, setUsePassword] = useState(false);
 
+  // Each token works once: `round` redraws the check after every attempt and every change of form.
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [round, setRound] = useState(0);
+  const redraw = () => { setCaptchaToken(''); setRound((n) => n + 1); };
+  const captchaFailed = useCallback(() => setMsg('The security check did not load. Check your connection or content blocker, then reload.'), []);
+  const captcha = <Captcha key={`${usePassword}-${round}`} onToken={setCaptchaToken} onFail={captchaFailed} />;
+  const waiting = busy || (!!siteKey && !captchaToken);
+  const options = captchaToken ? { captchaToken } : {};
+
   async function submit(e: FormEvent<HTMLFormElement>, action: (f: FormData) => Promise<void>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     setBusy(true);
     setMsg('');
     try { await action(form); } catch (err) { setMsg(authMessage(err as Error)); }
+    redraw();
     setBusy(false);
   }
 
   if (usePassword)
     return (
       <form className="signin" key="password" onSubmit={(e) => submit(e, async (f) => {
-        const { error } = await db.auth.signInWithPassword({ email: String(f.get('email')).trim(), password: String(f.get('password')) });
+        const { error } = await db.auth.signInWithPassword({ email: String(f.get('email')).trim(), password: String(f.get('password')), options });
         if (error) throw error;
         localStorage.removeItem(SENT);
       })}>
         <h1>Simmer &amp; Fig</h1>
         <input name="email" type="email" autoComplete="username" placeholder="Email" defaultValue={sentTo || pending()} required />
         <input name="password" type="password" autoComplete="current-password" placeholder="Password" required />
-        <button className="primary" disabled={busy}>Sign in</button>
-        <button type="button" onClick={() => { setUsePassword(false); setMsg(''); }}>Email me a link instead</button>
+        {captcha}
+        <button className="primary" disabled={waiting}>Sign in</button>
+        <button type="button" onClick={() => { setUsePassword(false); setMsg(''); redraw(); }}>Email me a link instead</button>
         <p>{msg}</p>
       </form>
     );
-  const passwordInstead = <button type="button" onClick={() => { setUsePassword(true); setMsg(''); }}>Use a password instead</button>;
+  const passwordInstead = <button type="button" onClick={() => { setUsePassword(true); setMsg(''); redraw(); }}>Use a password instead</button>;
   if (sentTo)
     return (
       <form className="signin" key="code" onSubmit={(e) => submit(e, async (f) => {
@@ -59,7 +72,7 @@ export default function SignIn({ db }: { db: SupabaseClient }) {
         <p>We emailed {sentTo}. If the email has a code, type it here. Otherwise tap its link, which signs in only the browser it opens in.</p>
         <input name="code" inputMode="numeric" autoComplete="one-time-code" placeholder="Code from the email" required />
         <button className="primary" disabled={busy}>Sign in</button>
-        <button type="button" onClick={() => { localStorage.removeItem(SENT); setSentTo(''); setMsg(''); }}>Send another or change email</button>
+        <button type="button" onClick={() => { localStorage.removeItem(SENT); setSentTo(''); setMsg(''); redraw(); }}>Send another or change email</button>
         {passwordInstead}
         <p>{msg}</p>
       </form>
@@ -67,7 +80,7 @@ export default function SignIn({ db }: { db: SupabaseClient }) {
   return (
     <form className="signin" key="email" onSubmit={(e) => submit(e, async (f) => {
       const email = String(f.get('email')).trim();
-      const { error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } });
+      const { error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin, ...options } });
       if (error) throw error;
       if (location.hash) history.replaceState(null, '', location.pathname + location.search);
       localStorage.setItem(SENT, JSON.stringify({ email, at: Date.now() }));
@@ -75,7 +88,8 @@ export default function SignIn({ db }: { db: SupabaseClient }) {
     })}>
       <h1>Simmer &amp; Fig</h1>
       <input name="email" type="email" placeholder="Email" defaultValue={pending()} required />
-      <button className="primary" disabled={busy}>Email me a sign-in link</button>
+      {captcha}
+      <button className="primary" disabled={waiting}>Email me a sign-in link</button>
       {passwordInstead}
       <p>{msg}</p>
     </form>

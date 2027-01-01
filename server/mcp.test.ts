@@ -28,6 +28,11 @@ describe('mcp endpoint', () => {
     expect(res.status).toBe(401);
     expect(res.headers.get('www-authenticate')).toContain('error="invalid_token"');
   });
+  it('answers 429 once the household is over its limit', async () => {
+    vi.stubGlobal('fetch', async (input: unknown) => Response.json(String(input).includes('take_agent_quota') ? false : rows));
+    const res = await call({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    expect(res.status).toBe(429);
+  });
   it('lists the tools', async () => {
     const res = await call({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
     const names = (await res.json()).result.tools.map((t: { name: string }) => t.name);

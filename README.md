@@ -45,6 +45,16 @@ off tags; those choices are stored in the household settings.
 
 The first person to sign in creates the household. To add a second person, add them under Settings, Household. Cook-mode timers do not yet alert with sound.
 
+## Limits against abuse
+`supabase/migrations/0010_abuse_limits.sql` limits link imports (60 an hour, 200 a day per person), AI agent requests
+(600 an hour, 3,000 a day per household), rows and recipe text per household, and photo storage (250 MB; households
+that existed when it ran get 1 GB). AI access tokens last 90 days. To give a household more photo space, run
+`insert into household_limits values ('<household id>', 2147483648) on conflict (household_id) do update set photo_bytes = excluded.photo_bytes;`
+
+For the sign-in CAPTCHA (Cloudflare Turnstile, free): create a widget for the app's hostname, set
+`VITE_TURNSTILE_SITE_KEY` in Vercel and redeploy, update the iPhone app, and only then turn it on in Supabase under
+Authentication > Bot and Abuse Protection with the secret key. Older builds of the iPhone app cannot sign in once it is on.
+
 ## Household members
 With `supabase/migrations/0006_household_members.sql` run, no SQL is needed to add people: the household's creator
 owns it and adds them under Settings, Household, by name and email. When they sign in with that address they are

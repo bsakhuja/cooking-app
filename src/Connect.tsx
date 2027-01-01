@@ -42,7 +42,7 @@ export function Connect({ addToken, revokeTokens }: { addToken: (hash: string) =
         <li>“Add the recipe in this photo.”</li>
         <li>“We made the soup tonight, log it.”</li>
       </ul>
-      <p>Your agent can read recipes, save draft weeks, log cooks and add recipes. It cannot approve a week, or change or delete recipes. Drafts show up under Week for you to approve.</p>
+      <p>Your agent can read recipes, save draft weeks, log cooks and add recipes. It cannot approve a week, or change or delete recipes. Drafts show up under Week for you to approve. A connection lasts 90 days; after that, connect again.</p>
       <details>
         <summary>My agent asks for an API key or token</summary>
         <div className="settings">
@@ -51,7 +51,7 @@ export function Connect({ addToken, revokeTokens }: { addToken: (hash: string) =
           {token && <>
             <input readOnly aria-label="Token" value={token} onFocus={(e) => e.target.select()} />
             <button type="button" onClick={() => copy(token)}>Copy token</button>
-            <small>Shown only once. Treat it like a password.</small>
+            <small>Shown only once, and works for 90 days. Treat it like a password.</small>
           </>}
         </div>
       </details>

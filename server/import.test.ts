@@ -20,10 +20,15 @@ describe('address checks', () => {
 
 const call = (token: string, load: Parameters<typeof handleImport>[4]) =>
   handleImport(new Request('https://x/api/import', { method: 'POST', body: '{"url":"https://example.com/r"}', headers: { authorization: `Bearer ${token}` } }),
-    'u', 'k', async (t) => t === 'good', load);
+    'u', 'k', async (t) => (t === 'good' || t === 'busy' ? (t === 'good' ? 'ok' : 'limited') : 'signed-out'), load);
 
 describe('import endpoint', () => {
   const page = async () => ({ url: 'https://example.com/r', html: '<script type="application/ld+json">{"@type":"Recipe","name":"Soup"}</script>' });
+  it('stops at the limit before fetching anything', async () => {
+    let fetched = false;
+    expect((await call('busy', async () => { fetched = true; return page(); })).status).toBe(429);
+    expect(fetched).toBe(false);
+  });
   it('needs a signed-in user before fetching anything', async () => {
     let fetched = false;
     expect((await call('bad', async () => { fetched = true; return page(); })).status).toBe(401);
