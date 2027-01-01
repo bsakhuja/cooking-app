@@ -28,7 +28,7 @@ export function SettingsForm({ settings, onSave }: { settings: Settings; onSave:
         avoid: list(String(f.get('avoid'))),
         location: String(f.get('location')).trim(),
         servings: Number(f.get('servings')) || undefined,
-        people: Number(f.get('people')) || undefined,
+        people: settings.eaters?.length ? settings.people : Number(f.get('people')) || undefined,
         staples: list(String(f.get('staples'))),
       });
       setSaved(true);
@@ -45,8 +45,10 @@ export function SettingsForm({ settings, onSave }: { settings: Settings; onSave:
       <label className="check"><input name="autoLog" type="checkbox" defaultChecked={settings.autoLog !== false} />Mark planned dinners as cooked</label>
       <small>The day after a planned dinner, it is added to your history. Remove the entry if you didn’t make it, and it carries over again.</small>
       <h2>Grocery list</h2>
-      <label>People eating at home<input name="people" type="number" min={1} max={50} placeholder="2" defaultValue={settings.people ?? ''} /></label>
-      <small>Used with your guests to warn when a dinner or its leftovers may not be enough.</small>
+      {!settings.eaters?.length && <>
+        <label>People eating at home<input name="people" type="number" min={1} max={50} placeholder="2" defaultValue={settings.people ?? ''} /></label>
+        <small>Used with your guests to size dinners. List who eats here below to set portions and away dates.</small>
+      </>}
       <label>Servings to cook per dinner (blank keeps each recipe as written)<input name="servings" type="number" min={1} max={50} defaultValue={settings.servings ?? ''} /></label>
       <label>Pantry staples to hide, comma separated<input key={String(settings.staples)} name="staples" defaultValue={(settings.staples ?? DEFAULT_STAPLES).join(', ')} /></label>
       <button className="primary">Save</button>{saved && <span> Saved</span>}

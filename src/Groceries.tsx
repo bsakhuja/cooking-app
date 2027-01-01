@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AISLES, buildList, DEFAULT_STAPLES, isChecked, isStaple, plannedMeals, plannedRecipes, scaleFor, type GroceryItem, type GroceryMark } from './core/grocery';
-import { dinnerScale } from './core/servings';
+import { AISLES, buildList, DEFAULT_STAPLES, isChecked, isStaple, plannedRecipes, scaleFor, type GroceryItem, type GroceryMark } from './core/grocery';
+import { dinnerScale, shoppingMeals } from './core/servings';
 import { addDays, weekDates, weekStart } from './core/planner';
 import { localGrocery, type GroceryStore } from './data/grocery';
 import { today, type Store } from './store';
@@ -72,7 +72,7 @@ export function Groceries({ st, store = localGrocery }: { st: Store; store?: Gro
   const { marks, error, save, remove } = useMarks(store, start);
   const staples = st.settings.staples ?? DEFAULT_STAPLES;
   const servings = st.settings.servings ?? 0;
-  const meals = plannedMeals(start, st.plan, st.recipes);
+  const meals = shoppingMeals(start, st.plan, st.recipes, st.weeks, st.settings);
   const planned = meals.map((m) => m.recipe);
   const factors = meals.map((m) => (m.meal === 'dinner' ? dinnerScale(m.date, m.recipe, st.weeks, st.settings) : scaleFor(m.recipe, servings)));
   const items = buildList(planned, servings, staples, factors);

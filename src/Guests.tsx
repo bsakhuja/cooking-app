@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { atHome } from './core/servings';
+import { fullHome, homeOn } from './core/eaters';
 import { guestNight, guestsAt, withGuests, type Guest, type GuestNight } from './core/guests';
 import { EMPTY_WEEK } from './core/planner';
 import type { Store } from './store';
@@ -33,6 +33,7 @@ export function GuestSheet({ title, st, start, date, onClose }: { title: string;
   const set = (next: GuestNight) => st.saveWeek(start, withGuests(week, date, next));
   // One number for everyone coming: ticking a saved guest is part of it, not on top of it.
   const named = guestsAt(night, st.settings).length;
+  const home = homeOn(date, week, st.settings);
   const total = named + night.others;
   const setTotal = (n: number) => set({ ...night, others: Math.max(0, Math.min(50, Math.floor(n) || 0) - named) });
   return (
@@ -47,7 +48,7 @@ export function GuestSheet({ title, st, start, date, onClose }: { title: string;
             onChange={(e) => setTotal(Number(e.target.value))} />
           <button type="button" aria-label="One more" disabled={total >= 50} onClick={() => setTotal(total + 1)}>+</button>
         </div>
-        <p><b>Cooking for {atHome(st.settings) + total}</b>: {atHome(st.settings)} at home{total > 0 && ` + ${total} ${total === 1 ? 'guest' : 'guests'}`}</p>
+        <p><b>Cooking for {home + total}</b>: {home}{home < fullHome(st.settings) && ` of ${fullHome(st.settings)}`} at home{total > 0 && ` + ${total} ${total === 1 ? 'guest' : 'guests'}`}</p>
         {saved.map((g) => (
           <label key={g.id} className="guest">
             <input type="checkbox" checked={night.ids.includes(g.id)}

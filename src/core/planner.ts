@@ -6,6 +6,7 @@ import { recipeStatus, stars as starsFor } from './status.js';
 import { allTags, type TagRules } from './tags.js';
 import type { CookLogEntry, PlanSlot, Recipe } from './types.js';
 import { settingsFor, type Guest, type GuestNight } from './guests.js';
+import { nobodyEating, type Eater } from './eaters.js';
 
 export interface Settings {
   nightsPerWeek: number; // cooking nights; the others are leftovers
@@ -18,6 +19,7 @@ export interface Settings {
   servings?: number; // portions to cook per dinner; the grocery list scales to this, unset means as written
   guests?: Guest[]; // saved guest profiles
   people?: number; // eating at home, to check there is enough; unset means 2
+  eaters?: Eater[]; // the household list; when set it replaces `people`
   tagRules?: TagRules; // automatic tags turned off, renamed or removed
   staples?: string[]; // pantry items the grocery list hides; unset means the defaults
   autoLog?: boolean; // mark planned dinners cooked once their day passes; unset means on
@@ -36,6 +38,7 @@ export interface Week {
   leftovers?: Record<string, { from: string; recipeId?: string }>; // by the day that eats them
   guestNights?: Record<string, GuestNight>; // by date
   scales?: Record<string, number>; // chosen per dinner, by "date|recipeId"
+  absent?: Record<string, string[]>; // by date, household eaters left out that night
 }
 export const EMPTY_WEEK: Week = { guests: '', dinnersOut: [], draft: null };
 
@@ -134,7 +137,8 @@ function pick(pool: Candidate[], wantNew: boolean, proteins: (string | undefined
 
 /** Cooking nights spread across the days at home, so leftovers fill the gaps. */
 export function cookingNights(start: string, settings: Settings, week: Week): string[] {
-  const home = weekDates(start).filter((d) => !week.dinnersOut.includes(d) && !week.leftovers?.[d]);
+  const home = weekDates(start).filter((d) =>
+    !week.dinnersOut.includes(d) && !week.leftovers?.[d] && !nobodyEating(d, week, settings));
   const n = Math.min(Math.max(0, settings.nightsPerWeek), home.length);
   return Array.from({ length: n }, (_, i) => home[Math.floor((i * home.length) / n)]);
 }

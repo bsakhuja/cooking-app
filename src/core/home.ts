@@ -1,26 +1,29 @@
 /** What the Home view shows, worked out from the library, the cook log and the weeks. */
 import { AUTO_NOTE } from './autolog.js';
-import { addDays, isDinner, weekDates, weekStart, type Settings, type Week } from './planner.js';
+import { nobodyEating } from './eaters.js';
+import { addDays, EMPTY_WEEK, isDinner, weekDates, weekStart, type Settings, type Week } from './planner.js';
 import { recipeStatus } from './status.js';
 import type { CookLogEntry, PlanSlot, Recipe } from './types.js';
 
-interface Planned { weeks: Record<string, Week>; plan: PlanSlot[] }
+interface Planned { weeks: Record<string, Week>; plan: PlanSlot[]; settings?: Settings }
 
 export interface Night {
   date: string;
   recipeId?: string; // the first approved dinner
   out: boolean;
   leftovers: boolean;
+  away: boolean; // nobody is eating that night
 }
 
-export function night(date: string, { weeks, plan }: Planned): Night {
+export function night(date: string, { weeks, plan, settings }: Planned): Night {
   const week = weeks[weekStart(date)];
   const recipeId = plan.find((s) => s.date === date && s.meal === 'dinner')?.recipeId;
   const out = !!week?.dinnersOut.includes(date);
-  return { date, recipeId, out, leftovers: !recipeId && !out && !!week?.leftovers?.[date] };
+  const away = !out && !!settings && nobodyEating(date, week ?? EMPTY_WEEK, settings);
+  return { date, recipeId, out, leftovers: !recipeId && !out && !!week?.leftovers?.[date], away };
 }
 
-const empty = (n: Night) => !n.recipeId && !n.out && !n.leftovers;
+const empty = (n: Night) => !n.recipeId && !n.out && !n.leftovers && !n.away;
 
 export interface Reminder {
   kind: 'draft' | 'plan';
@@ -35,11 +38,13 @@ export interface Reminder {
 export function planReminder(today: string, data: Planned): Reminder | null {
   const start = weekStart(today);
   const rest = weekDates(start).filter((d) => d >= today).map((d) => night(d, data));
-  if (rest.every(empty)) return { kind: data.weeks[start]?.draft?.length ? 'draft' : 'plan', start, next: false };
+  const open = rest.filter((n) => !n.away); // a week away needs no reminder
+  if (open.length && open.every(empty)) return { kind: data.weeks[start]?.draft?.length ? 'draft' : 'plan', start, next: false };
   const next = addDays(start, 7);
   if (data.weeks[next]?.draft?.length) return { kind: 'draft', start: next, next: true };
   const weekend = today >= addDays(start, 5);
-  return weekend && weekDates(next).every((d) => !night(d, data).recipeId) ? { kind: 'plan', start: next, next: true } : null;
+  const ahead = weekDates(next).map((d) => night(d, data)).filter((n) => !n.away);
+  return weekend && ahead.length && ahead.every((n) => !n.recipeId) ? { kind: 'plan', start: next, next: true } : null;
 }
 
 /** A repeatable shuffle: the same day gives the same order to everyone in the household. */

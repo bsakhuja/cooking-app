@@ -30,6 +30,7 @@ import { Appearance } from './Appearance';
 import { nightLabel } from './core/upcoming';
 import { nextScaledMeal } from './core/servings';
 import { GuestList } from './Guests';
+import { EaterList } from './Eaters';
 import { dismissRating, HomeView } from './Home';
 
 const TABS = ['Home', 'Library', 'Week', 'Groceries', 'History', 'Settings'] as const;
@@ -205,6 +206,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {!st.loading && view === 'Settings' && <Appearance />}
       {!st.loading && view === 'Settings' && <SettingsForm settings={st.settings} onSave={st.saveSettings} />}
       {!st.loading && view === 'Settings' && api && <Household api={api.household} onPeople={st.setPeople} />}
+      {!st.loading && view === 'Settings' && <EaterList st={st} />}
       {!st.loading && view === 'Settings' && <GuestList st={st} />}
       {!st.loading && view === 'Settings' && <TagManager st={st} />}
       {!st.loading && view === 'Settings' && api && <Connect addToken={api.addToken} revokeTokens={api.revokeTokens} />}
@@ -289,7 +291,7 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
             </div>
             <div className="recipe-text">
               <div className="step-head"><h4>Ingredients</h4><UnitSelect units={units} onChange={setUnits} /></div>
-              {openScaled && <p className="msg">Scaled to make {Math.round(openScaled.makes * 10) / 10}: {nightLabel(openScaled.date, now)}{openScaled.label && ` with ${openScaled.label}`}.</p>}
+              {openScaled && <p className="msg">Scaled to make {Math.round(openScaled.makes * 10) / 10}: {nightLabel(openScaled.date, now)}{openScaled.label && `, ${openScaled.label}`}.</p>}
               <IngredientList items={open.ingredients} factor={openScaled?.factor} units={units} />
               {byWeight(units) && <WeightNote />}
               <h4>Steps</h4>
