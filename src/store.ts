@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AUTO_NOTE, dueCooks, handledThrough, historyEdit } from './core/autolog';
 import { parseCrouton, type ImportResult } from './core/crouton';
+import { keptNote } from './core/home';
 import { approve, DEFAULT_SETTINGS, editDraft, EMPTY_WEEK, withLeftover, weekStart, type DraftSlot, type Settings, type Week } from './core/planner';
 import type { TagRules } from './core/tags';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './core/sample';
@@ -96,6 +97,13 @@ export function useStore(remote?: Remote, people?: string[]) {
       const auto = s.log.find((e) => e.recipeId === recipeId && e.date === date && e.notes === AUTO_NOTE);
       setS((p) => ({ ...p, log: [...p.log.filter((e) => e.id !== auto?.id), entry] }));
       save(remote?.addLog(entry).then(() => auto && remote.removeLog(auto.id)));
+    },
+    /** Puts ratings on a cook already in the history, by replacing its entry. */
+    rateCook(old: CookLogEntry, ratings: Record<string, number>, date: string) {
+      const entry: CookLogEntry = { id: crypto.randomUUID(), recipeId: old.recipeId, date, ratings, notes: keptNote(old), wouldRepeat: old.wouldRepeat };
+      setS((p) => ({ ...p, log: [...p.log.filter((e) => e.id !== old.id), entry] }));
+      // The old entry goes only after the new one is saved.
+      save(remote?.addLog(entry).then(() => remote.removeLog(old.id)));
     },
     removeLog(id: string) {
       setS((p) => ({ ...p, log: p.log.filter((e) => e.id !== id) }));

@@ -7,8 +7,10 @@ import { Thumb } from './ui';
 /** How long each dinner stays before the next one. */
 const DWELL_MS = 6000;
 
-/** Tonight's dinner above the library, with the next ones a swipe away. It opens on the soonest. */
-export function UpcomingDinners({ dinners, today, photos, onOpen }: { dinners: Upcoming[]; today: string; photos: PhotoStore; onOpen: (r: Recipe) => void }) {
+/** Tonight's dinner, with the next ones a swipe away. It opens on the soonest. */
+export function UpcomingDinners({ dinners, today, photos, onOpen, onCook }: {
+  dinners: Upcoming[]; today: string; photos: PhotoStore; onOpen: (r: Recipe) => void; onCook: (r: Recipe) => void;
+}) {
   const [at, setAt] = useState(0); // the dinner in view
   const slides = useRef<HTMLDivElement>(null);
   const many = dinners.length > 1;
@@ -53,10 +55,14 @@ export function UpcomingDinners({ dinners, today, photos, onOpen }: { dinners: U
         {dinners.map(({ date, recipe }, i) => (
           <button key={`${date} ${recipe.id}`} className={pictured ? 'tonight pictured' : 'tonight'} onClick={() => onOpen(recipe)} onFocus={() => { if (i !== shown) go(i); }}>
             {pictured && <Thumb store={photos} id={recipe.id} title={recipe.title} count={recipe.photoCount} large />}
-            <small>{nightLabel(date, today)}</small>
+            <small>{[nightLabel(date, today), recipe.totalMinutes && `${recipe.totalMinutes} min`].filter(Boolean).join(' · ')}</small>
             <b>{recipe.title}</b>
           </button>
         ))}
+      </div>
+      <div className="actions">
+        <button className="primary" onClick={() => onCook(dinners[shown].recipe)}>Start cooking</button>
+        <button onClick={() => onOpen(dinners[shown].recipe)}>Recipe</button>
       </div>
       {many && (
         <div className="nights-nav">

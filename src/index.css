@@ -59,8 +59,34 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 .thumb{display:flex;align-items:center;justify-content:center;aspect-ratio:1;width:100%;overflow:hidden;border-radius:10px;background:var(--soft);color:var(--acc);font:700 2.2rem var(--display)}
 .thumb img{width:100%;height:100%;object-fit:cover}
 
-/* tonight's dinner and the ones after it, above the library */
-.upcoming{margin-top:16px}
+/* home */
+.home,.home-side,.home-main{display:flex;flex-direction:column;gap:24px}
+.home-main,.home-side{display:contents}
+.home>header{order:0}.home>.remind{order:1}.home .remind{order:1}.upcoming{order:2}.glance{order:3}.daily{order:4}.fresh{order:5}.unrated{order:6}
+.home>header small{color:var(--rose);font-weight:700}
+.home h2{margin:0 0 8px}
+.home-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.home-head h2{margin:0}
+.home-head .link{background:none;color:var(--rose);padding:0;min-height:32px;font-weight:700}
+.remind{background:var(--hi);border-radius:18px;padding:16px}.remind p{margin:0 0 12px;font-size:.9rem}
+.glance-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.glance-days button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border-radius:14px;padding:6px 2px;font-size:.75rem;min-width:0}
+.glance-days .today{background:var(--soft);color:var(--rose)}.glance-days .past .thumb{opacity:.55}
+.glance-days .thumb,.glance-days .gap{width:100%;max-width:72px;aspect-ratio:1;border-radius:12px;font-size:1.1rem}
+.glance-days .gap{display:flex;align-items:center;justify-content:center;border:1px dashed var(--mut);color:var(--mut);font-size:.8rem}
+.daily>div{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;gap:4px}
+.daily>div>b,.daily>div>small,.daily>div>.actions{margin:0 16px}.daily>div>b{margin-top:10px;font:700 1.25rem var(--display)}.daily>div>.actions{margin-top:8px;margin-bottom:14px}
+.pic-button{display:block;background:none;border-radius:0;padding:0;min-height:0}
+.daily .thumb{aspect-ratio:16/9;border-radius:0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tiles button:nth-child(3){display:none}
+.tiles button{display:flex;flex-direction:column;gap:4px;background:none;border-radius:12px;padding:0;text-align:left;min-width:0}
+.tiles .thumb{aspect-ratio:3/2;border-radius:12px}.tiles b{font-family:var(--display);line-height:1.2;overflow-wrap:anywhere}
+.unrated li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.unrated li>div{min-width:0}
+.unrated .pic-button{flex:0 0 56px;align-self:flex-start}.unrated .thumb{border-radius:12px;font-size:1.3rem}
+.unrated b{display:block;font-family:var(--display)}.unrated small{display:block}
+.unrated .stars{display:flex;margin:0 0 0 -10px}.unrated .stars button{color:var(--mut);font-size:1.5rem}
+
+/* tonight's dinner and the ones after it */
+.upcoming>.actions{margin-top:10px}
 .nights{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
 .nights::-webkit-scrollbar{display:none}
 .nights-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:8px;font-size:.85rem;color:var(--mut)}
@@ -141,10 +167,10 @@ legend{font-weight:700;padding:0 6px}
 .cook .lines .tick[aria-pressed=true]{border-color:var(--rose);background:var(--rose) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12l4 4 8-9' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E") center/100%}
 .cook .lines .ticked span{opacity:.4}
 .cook .ing{display:inline;min-height:0;padding:0;border:0;border-radius:0;background:none;color:var(--rose);font:inherit;text-decoration:underline}
-.sheet{width:100%;max-width:560px;max-height:80vh;margin:auto auto 0;border:0;padding:0;border-radius:20px 20px 0 0;background:var(--card);color:var(--ink)}
-.sheet::backdrop{background:#0006}
-.sheet>div{display:flex;flex-direction:column;gap:14px;padding:22px 22px calc(22px + env(safe-area-inset-bottom))}
-.sheet h4{margin:0}
+dialog.sheet{width:100%;max-width:560px;max-height:80vh;margin:auto auto 0;border:0;padding:0;border-radius:20px 20px 0 0;background:var(--card);color:var(--ink)}
+dialog.sheet::backdrop{background:#0006}
+dialog.sheet>div{display:flex;flex-direction:column;gap:14px;padding:22px 22px calc(22px + env(safe-area-inset-bottom))}
+dialog.sheet h4{margin:0}
 .cook .sheet button{background:var(--soft);color:var(--ink)}
 .starts{display:flex;gap:8px;flex-wrap:wrap}.starts button{background:var(--hi)}
 .cook .timers li{display:flex;align-items:center;gap:14px;background:var(--hi);border-radius:18px;padding:10px 16px;margin-top:10px}
@@ -236,8 +262,12 @@ main>.settings .settings{padding:0}
 .signin-invite{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:22px;padding:16px}
 
 @media (min-width:860px){
-  .tonight.pictured{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;gap:8px 36px}
-  .tonight .thumb{grid-row:1/-1;aspect-ratio:16/10}.tonight.pictured small{grid-row:2}.tonight.pictured b{grid-row:3;font-size:2.6rem}
+  .home{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px 32px;align-items:start;max-width:1200px}
+  .home>*{grid-column:1/-1}
+  .home>.home-main,.home>.home-side{display:flex;grid-column:auto}
+  .home .remind{order:0}
+  .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tiles button:nth-child(3){display:flex}
+  .tonight .thumb{aspect-ratio:16/10}
   .sheet.rate{align-items:center}.sheet.rate>div{border-radius:22px}
   main{max-width:none;margin:0 0 0 220px;padding:28px 36px 48px}
   .tabs{right:auto;top:0;width:220px;flex-direction:column;justify-content:flex-start;gap:4px;border:0;border-right:1px solid var(--line);padding:24px 14px}
