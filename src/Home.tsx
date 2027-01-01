@@ -93,7 +93,11 @@ export function HomeView({ st, onOpen, onCook, onRate, onWeek, onAdd }: {
         </section>
         {fresh.length > 0 && (
           <section className="fresh">
-            <div className="home-head"><h2>Try something new</h2><button className="link" onClick={() => setTurn(turn + 1)}>Show others</button></div>
+            <div className="home-head"><h2>Try something new</h2><button className="link refresh" aria-label="Show other recipes" title="Show other recipes" onClick={() => setTurn(turn + 1)}>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" />
+              </svg>
+            </button></div>
             <div className="tiles">
               {fresh.map((r) => (
                 <button key={r.id} onClick={() => onOpen(r)}>

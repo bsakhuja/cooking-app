@@ -67,6 +67,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 .home h2{margin:0 0 8px}
 .home-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.home-head h2{margin:0}
 .home-head .link{background:none;color:var(--rose);padding:0;min-height:32px;font-weight:700}
+.home-head .refresh{display:flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px;margin:-6px 0}
 .remind{background:var(--hi);border-radius:18px;padding:16px}.remind p{margin:0 0 12px;font-size:.9rem}
 .glance-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .glance-days button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border-radius:14px;padding:6px 2px;font-size:.75rem;min-width:0}
@@ -83,7 +84,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--tabs) + 32px + 
 .unrated li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.unrated li>div{min-width:0}
 .unrated .pic-button{flex:0 0 56px;align-self:flex-start}.unrated .thumb{border-radius:12px;font-size:1.3rem}
 .unrated b{display:block;font-family:var(--display)}.unrated small{display:block}
-.unrated .stars{display:flex;margin:0 0 0 -10px}.unrated .stars button{color:var(--mut);font-size:1.5rem}
+.unrated .stars{display:flex;flex-wrap:nowrap;margin:0 0 0 -10px}.unrated .stars button{flex:0 1 44px;min-width:0;color:var(--mut);font-size:1.5rem}
 
 /* tonight's dinner and the ones after it */
 .upcoming>.actions{margin-top:10px}
