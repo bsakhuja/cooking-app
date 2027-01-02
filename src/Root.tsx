@@ -62,7 +62,10 @@ function SignedIn() {
       <form className="signin" onSubmit={(e) => submit(e, async (f) => {
         const { error } = await db.rpc('create_household', { household_name: f.get('household'), person: f.get('person') });
         if (error) throw new Error(error.message);
-        setHome(await loadHousehold(db));
+        const made = await loadHousehold(db);
+        // Shows the first steps on Home. Only a nicety, so a failure here does not hold up setup.
+        if (made) await db.from('households').update({ settings: { gettingStarted: true } }).eq('id', made.id);
+        setHome(made);
       })}>
         {invites.map((i) => (
           <div className="signin-invite" key={i.household_id}>
