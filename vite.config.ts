@@ -5,5 +5,6 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   // captcha.html is the sign-in check the iPhone app loads.
-  build: { rolldownOptions: { input: ['index.html', 'captcha.html'] } },
+  // Source maps let error reports point at real lines. The source is public anyway.
+  build: { sourcemap: true, rolldownOptions: { input: ['index.html', 'captcha.html'] } },
 })

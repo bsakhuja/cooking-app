@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AUTO_NOTE, dueCooks, handledThrough, historyEdit } from './core/autolog';
 import { nobodyEating } from './core/eaters';
+import { reportError } from './errors';
 import { parseCrouton, type ImportResult } from './core/crouton';
 import { keptNote } from './core/home';
 import { approve, DEFAULT_SETTINGS, editDraft, EMPTY_WEEK, withLeftover, weekStart, type DraftSlot, type Settings, type Week } from './core/planner';
@@ -38,6 +39,8 @@ export function useStore(remote?: Remote, people?: string[]) {
     if (remote || loading) return;
     idbPut('state', 'v1', s).catch(() => setError('Browser storage failed; changes will not be kept.'));
   }, [s, remote, loading]);
+
+  useEffect(() => { if (error) reportError(new Error(error)); }, [error]);
 
   // Once per visit, after loading: dinners whose day has passed go into the cooking history.
   const swept = useRef(false);

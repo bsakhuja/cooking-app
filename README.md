@@ -62,6 +62,15 @@ asked whether to join (no invite email is sent, and new sign-ups must be allowed
 needs `0007_explicit_invites_and_limits.sql`, which also limits photo size and type and how much an account can store. The owner can remove people and others can
 leave; the owner cannot be removed.
 
+## Tests, error alerts and backups
+GitHub runs the tests, lint and build on every pull request and on `main` (`.github/workflows/ci.yml`).
+
+Error alerts use Sentry's free plan. Create a project, set `VITE_SENTRY_DSN` in Vercel and redeploy. Reports hold the
+error and where in the code it happened; `src/core/scrub.ts` drops everything else. In Sentry, also turn on
+Settings > Security & Privacy > "Prevent storing of IP addresses".
+
+Backups run nightly from the private iOS repo, because this repo is public. Its `backup/README.md` has setup and restore steps.
+
 ## Privacy and accounts
 The privacy policy and terms are `public/privacy.html` and `public/terms.html`. Settings has "Download my data" and
 "Delete my account"; deleting needs `supabase/migrations/0011_delete_account.sql`.
