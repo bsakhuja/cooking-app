@@ -24,6 +24,7 @@ export interface Settings {
   tagRules?: TagRules; // automatic tags turned off, renamed or removed
   staples?: string[]; // pantry items the grocery list hides; unset means the defaults
   autoLog?: boolean; // mark planned dinners cooked once their day passes; unset means on
+  gettingStarted?: boolean; // set when a household is created; shows the first steps on Home until hidden
   autoLoggedThrough?: string; // last day auto-logging has handled, YYYY-MM-DD
 }
 

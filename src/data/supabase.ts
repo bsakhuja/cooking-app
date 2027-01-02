@@ -81,6 +81,12 @@ export function remote(db: SupabaseClient, household: string) {
       const rows = check(await db.from('recipes').update(fromEdit(r)).eq('household_id', household).eq('id', r.id).select('id'));
       if (!rows?.length) throw new Error('That recipe is no longer in your library.');
     },
+    async deleteRecipe(r: Recipe) {
+      // Photos first: once the recipe is gone nothing would point at them.
+      if (r.photoCount) check(await db.storage.from('photos').remove(Array.from({ length: r.photoCount }, (_, n) => photoPath(r.id, n))));
+      // The cook log and planned nights go with it (foreign keys).
+      check(await db.from('recipes').delete().eq('household_id', household).eq('id', r.id));
+    },
     async importUrl(url: string): Promise<Draft> {
       const token = (await db.auth.getSession()).data.session?.access_token;
       const res = await fetch('/api/import', {

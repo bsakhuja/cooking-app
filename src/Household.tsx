@@ -85,6 +85,9 @@ export function People({ st, accounts }: { st: Store; accounts?: Accounts }) {
           if (confirm('Leave this household? You lose access to its recipes and plans.'))
             accounts!.api!.remove(m.id).then(() => location.reload(), (e: Error) => accounts!.setMsg(e.message));
         }}>Leave household</button>}
+        {!m && i && <button type="button" onClick={() => navigator.clipboard.writeText(
+          `Join our household on Simmer & Fig: open ${location.origin}, sign in with ${i.email} and press Join. Don't set up a new household.`,
+        ).then(() => accounts!.setMsg('Invite message copied. Send it to them yourself.'), () => accounts!.setMsg('Could not copy.'))}>Copy invite message</button>}
         {!m && i && owner && <button type="button" disabled={accounts!.busy} onClick={() => accounts!.run(() => accounts!.api!.cancelInvite(i.email))}>Cancel invite</button>}
       </>
     );
@@ -164,7 +167,7 @@ export function Household({ st, api }: { st: Store; api?: Api }) {
         <summary>Away dates</summary>
         <AwayPlanner st={st} />
       </details>}
-      {owner && <small>To let someone sign in, open them above and invite their email. No email is sent from here: ask them to open {location.origin}, sign in with that address and accept. This does not work for someone who has already set up their own household.</small>}
+      {owner && <small>To let someone sign in, open them above and invite their email. No email is sent from here: after inviting, use “Copy invite message” and send it to them. This does not work for someone who has already set up their own household.</small>}
       {data && !owner && <small>Only the household owner can invite or remove sign-ins.</small>}
       {msg && <p className="msg">{msg}</p>}
       {api && <button type="button" onClick={() => api.signOut().catch((e: Error) => setMsg(e.message))}>Sign out</button>}

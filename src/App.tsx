@@ -220,7 +220,8 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
       {st.error && <p className="msg">{st.error}</p>}
       {st.loading && !st.error && <Loading />}
       {!st.loading && view === 'Home' && <HomeView st={st} onOpen={setOpen} onCook={setCooking} onRate={setRating}
-        onWeek={(start) => { setWeekShown(start); setView('Week'); window.scrollTo(0, 0); }} onAdd={() => setAdding(true)} />}
+        onWeek={(start) => { setWeekShown(start); setView('Week'); window.scrollTo(0, 0); }} onAdd={() => setAdding(true)}
+        onSettings={() => { setView('Settings'); window.scrollTo(0, 0); }} />}
       {!st.loading && view === 'Week' && <WeekView st={st} from={weekShown} onOpen={setOpen} />}
       {!st.loading && view === 'Groceries' && <Groceries st={st} store={api?.grocery} />}
       {!st.loading && view === 'History' && <HistoryView st={st} onOpen={setOpen} />}
@@ -299,6 +300,10 @@ export default function App({ api, people }: { api?: Remote; people?: string[] }
                 <button onClick={() => setPlanning(open)}>Add to meal plan</button>
                 <button onClick={() => { setRating({ recipe: open, cooked: true }); }}>I cooked this</button>
                 <button onClick={() => { setEditing(open); setOpen(null); }}>Edit</button>
+                <button onClick={() => {
+                  if (confirm(`Delete “${open.title}”? Its photos, ratings, cook history and planned nights go too. This can’t be undone.`))
+                    st.deleteRecipe(open).then(() => setOpen(null), (e: Error) => setImportNote({ id: open.id, text: `Not deleted: ${e.message}` }));
+                }}>Delete</button>
                 {api && /^https?:/.test(open.sourceUrl ?? '') && <button disabled={!!importing} onClick={() => reimport(open)}>{importing === open.id ? 'Re-importing…' : 'Re-import'}</button>}
                 {open.markedCooked
                   ? <button onClick={() => { st.markCooked(open.id, false); setOpen({ ...open, markedCooked: false }); }}>Undo “made before”</button>
