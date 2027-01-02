@@ -7,6 +7,7 @@ import { approve, DEFAULT_SETTINGS, editDraft, EMPTY_WEEK, withLeftover, weekSta
 import type { TagRules } from './core/tags';
 import { SAMPLE_LOG, SAMPLE_PLAN, SAMPLE_RECIPES } from './core/sample';
 import type { CookLogEntry, PlanSlot, Recipe } from './core/types';
+import { STARTER_RECIPES } from './core/starter-recipes';
 import { idbGet, idbPut } from './data/idb';
 import { localPhotos } from './data/photos';
 import type { Remote } from './data/supabase';
@@ -80,6 +81,29 @@ export function useStore(remote?: Remote, people?: string[]) {
       await remote?.addRecipes([recipe]);
       // The database stamps its own time; this one keeps "Newest added" right until the next load.
       setS((p) => ({ ...p, recipes: [...p.recipes, { ...recipe, createdAt: new Date().toISOString() }] }));
+    },
+    /** The starter dinners this library does not have yet; ones already there, edited or not, are left alone. */
+    async addStarters() {
+      const have = new Set(s.recipes.map((r) => r.id));
+      const added = STARTER_RECIPES.filter((r) => !have.has(r.id));
+      await remote?.addRecipes(added);
+      const createdAt = new Date().toISOString();
+      setS((p) => ({ ...p, recipes: [...p.recipes, ...added.map((r) => ({ ...r, createdAt }))] }));
+    },
+    /** For good, with its photos, history and planned nights. */
+    async deleteRecipe(recipe: Recipe) {
+      await remote?.deleteRecipe(recipe);
+      const drafted = Object.entries(s.weeks).filter(([, w]) => w.draft?.some((d) => d.recipeId === recipe.id))
+        .map(([start, w]) => [start, { ...w, draft: w.draft!.filter((d) => d.recipeId !== recipe.id) }] as const);
+      setS((p) => ({
+        ...p,
+        recipes: p.recipes.filter((r) => r.id !== recipe.id),
+        log: p.log.filter((e) => e.recipeId !== recipe.id),
+        plan: p.plan.filter((x) => x.recipeId !== recipe.id),
+        weeks: { ...p.weeks, ...Object.fromEntries(drafted) },
+      }));
+      // A draft that still named it could not be approved.
+      for (const [start, week] of drafted) save(remote?.saveWeek(start, week));
     },
     async updateRecipe(recipe: Recipe) {
       await remote?.updateRecipe(recipe);

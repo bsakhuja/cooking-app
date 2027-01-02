@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GettingStarted } from './GettingStarted';
 import { night, nextFreeNight, planReminder, recipeOfDay, somethingNew, toRate, type Reminder } from './core/home';
 import { addDays, draftWeek, EMPTY_WEEK, weekDates, weekStart } from './core/planner';
 import { recipeStatus, stars } from './core/status';
@@ -23,13 +24,14 @@ const weekday = (date: string) => day(date, { weekday: 'short' });
 const range = (start: string) => `${day(start, { month: 'short', day: 'numeric' })} to ${day(addDays(start, 6), { month: 'short', day: 'numeric' })}`;
 const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening');
 
-export function HomeView({ st, onOpen, onCook, onRate, onWeek, onAdd }: {
+export function HomeView({ st, onOpen, onCook, onRate, onWeek, onAdd, onSettings }: {
   st: Store;
   onOpen: (r: Recipe) => void;
   onCook: (r: Recipe) => void;
   onRate: (rating: Rating) => void;
   onWeek: (start: string) => void;
   onAdd: () => void;
+  onSettings: () => void;
 }) {
   const now = today();
   const [later, setLater] = useState(() => read(LATER));
@@ -63,7 +65,9 @@ export function HomeView({ st, onOpen, onCook, onRate, onWeek, onAdd }: {
         <small>{day(now, { weekday: 'long', month: 'long', day: 'numeric' })}</small>
         <h1>{greeting(new Date().getHours())}</h1>
       </header>
-      {!st.recipes.length && (
+      {st.settings.gettingStarted && <GettingStarted st={st} onAdd={onAdd} onSettings={onSettings}
+        onPlan={() => draft(monday)} />}
+      {!st.recipes.length && !st.settings.gettingStarted && (
         <div className="remind">
           <h2>Start your library</h2>
           <p>Add a recipe and it shows up here.</p>
@@ -111,7 +115,7 @@ export function HomeView({ st, onOpen, onCook, onRate, onWeek, onAdd }: {
         )}
       </div>
       <div className="home-side">
-        {reminder && !(reminder.next && later === now) && st.recipes.length > 0 &&
+        {reminder && !(reminder.next && later === now) && st.recipes.length > 0 && !st.settings.gettingStarted &&
           <Remind reminder={reminder} onDraft={() => draft(reminder.start)} onWeek={() => onWeek(reminder.start)}
             onLater={() => { write(LATER, now); setLater(now); }} />}
         {daily && <Daily key={daily.id} st={st} recipe={daily} onOpen={onOpen} />}
