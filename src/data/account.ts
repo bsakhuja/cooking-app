@@ -74,5 +74,4 @@ export async function deleteAccount(db: SupabaseClient) {
   check(await db.rpc('delete_account'));
   // The account is already gone, so this only forgets the sign-in on this device.
   await db.auth.signOut({ scope: 'local' });
-  localStorage.removeItem('signin-email');
 }
