@@ -21,7 +21,11 @@ function SignedIn() {
   const userId = session?.user.id;
 
   useEffect(() => {
-    const { data } = db.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = db.auth.onAuthStateChange((_e, s) => {
+      // Signing in by the emailed link skips the code screen, which would otherwise come back after signing out.
+      if (s) localStorage.removeItem('signin-email');
+      setSession(s);
+    });
     return () => data.subscription.unsubscribe();
   }, [db]);
 

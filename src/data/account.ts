@@ -59,6 +59,8 @@ export async function exportData(db: SupabaseClient, progress: (done: number, to
   return new Blob([bytes as BlobPart], { type: 'application/zip' });
 }
 
+export const DELETED = 'account-deleted';
+
 /**
  * Deletes the signed-in person's account, and their household if nobody else can sign in to it.
  * Needs migration 0011.
@@ -72,7 +74,8 @@ export async function deleteAccount(db: SupabaseClient) {
     if (!removed?.length) throw new Error('Your photos could not be deleted. Try again.');
   }
   check(await db.rpc('delete_account'));
+  // Read by the sign-in screen, which appears as soon as the session is dropped.
+  sessionStorage.setItem(DELETED, 'yes');
   // The account is already gone, so this only forgets the sign-in on this device.
   await db.auth.signOut({ scope: 'local' });
-  localStorage.removeItem('signin-email');
 }
