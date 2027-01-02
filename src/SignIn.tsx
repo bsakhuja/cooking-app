@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { Captcha } from './Captcha';
 import { authMessage, linkError } from './core/signin';
 import { PolicyLinks } from './Account';
+import { DELETED } from './data/account';
 import { siteKey } from './turnstile';
 
 // Kept so the code box is still there if the phone reloads the app while you read your email.
@@ -24,6 +25,7 @@ export default function SignIn({ db }: { db: SupabaseClient }) {
   const [msg, setMsg] = useState(failed ?? '');
   const [busy, setBusy] = useState(false);
   const [usePassword, setUsePassword] = useState(false);
+  const [deleted, setDeleted] = useState(() => sessionStorage.getItem(DELETED) === 'yes');
 
   // Each token works once: `round` redraws the check after every attempt and every change of form.
   const [captchaToken, setCaptchaToken] = useState('');
@@ -44,6 +46,14 @@ export default function SignIn({ db }: { db: SupabaseClient }) {
     setBusy(false);
   }
 
+  if (deleted)
+    return (
+      <div className="signin">
+        <h1>Account deleted</h1>
+        <p>Your sign-in and ratings are gone. Thanks for cooking with Simmer &amp; Fig.</p>
+        <button type="button" className="primary" onClick={() => { sessionStorage.removeItem(DELETED); setDeleted(false); }}>Done</button>
+      </div>
+    );
   if (usePassword)
     return (
       <form className="signin" key="password" onSubmit={(e) => submit(e, async (f) => {
